@@ -179,3 +179,18 @@ func TestRecordsPolicyMatchesChart(t *testing.T) {
 		t.Errorf("chart admission-policy.yaml and the operator's records policy differ:\nchart:    %+v\noperator: %+v", chart.Spec, op.Spec)
 	}
 }
+
+// The console enables plugins by name, so the CSV's annotation, the bundle's
+// Service and the ConsolePlugin the operator creates must agree.
+func TestBundleConsolePluginName(t *testing.T) {
+	csv, err := os.ReadFile(bundleDir + "aibom-operator.clusterserviceversion.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(csv), `console.openshift.io/plugins: '["`+ConsolePluginName+`"]'`) {
+		t.Errorf("CSV's console.openshift.io/plugins annotation doesn't name %s", ConsolePluginName)
+	}
+	if _, err := os.Stat(bundleDir + ConsolePluginName + "_v1_service.yaml"); err != nil {
+		t.Error(err)
+	}
+}
