@@ -40,7 +40,7 @@ webhooks:
         scope: Namespaced
       # ConfigMap create/update is also intercepted so
       # aibom-compiled-signing-public-key -- the cluster-side anchor
-      # oc-aibom cross-checks a compiled AIBOM's embedded signing key
+      # oc-aibomrun cross-checks a compiled AIBOM's embedded signing key
       # against, see IMPLEMENTATION_NOTES.md's Compiled AIBOM Signing -- can only ever be
       # written by the aibom-postprocess ServiceAccount that's actually
       # supposed to publish it. Without this, rbac.yaml's broad

@@ -7,7 +7,7 @@ hide:
 
 A Kubernetes mutating admission webhook that automatically instruments AI workloads with AIBOM (AI Bill of Materials) metadata collection. When a pod is created in an opted-in namespace, the webhook injects hardware discovery, dataset detection, and tracking labels. No changes to the user's manifests are required.
 
-To filter, inspect, and compare the resulting `AIBOM` custom resources, see the [`oc-aibom`](https://github.com/gavinsan33/oc-aibom) `kubectl`/`oc` plugin.
+To filter, inspect, and compare the resulting `AIBOM` custom resources, see the [`oc-aibomrun`](https://github.com/gavinsan33/oc-aibomrun) `kubectl`/`oc` plugin.
 
 ## How it works
 

@@ -84,7 +84,7 @@ const (
 	// Unlike DiscoverySigningKeySecretName/DatasetSigningKeyDataKey (HMAC,
 	// verified by the watcher -- an equally-trusted process), this AIBOM's
 	// intended verifiers are outside the cluster's trust boundary entirely
-	// (oc-aibom, downstream tooling reading an archived copy) -- an
+	// (oc-aibomrun, downstream tooling reading an archived copy) -- an
 	// asymmetric key lets them verify without being able to forge a
 	// signature themselves. The watcher only mounts it (read-only) into the
 	// postprocess Job.
@@ -124,7 +124,7 @@ const (
 	// CompiledSigningPublicKeyConfigMapName is the cluster-side anchor
 	// postprocess.py publishes the compiled-AIBOM Ed25519 public key to
 	// (see sign_aibom / IMPLEMENTATION_NOTES.md's Compiled AIBOM Signing), so a verifier
-	// (oc-aibom) checking an AIBOM's embedded signaturePublicKey has
+	// (oc-aibomrun) checking an AIBOM's embedded signaturePublicKey has
 	// something to cross-check it against beyond trusting whatever key a
 	// given document claims for itself. ValidateSigningPublicKeyConfigMap
 	// (internal/webhook/configmapguard.go) denies any create/update of this

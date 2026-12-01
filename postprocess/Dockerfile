@@ -5,7 +5,7 @@
 # is fully project-controlled, unlike those, so it can afford real dependencies:
 # Ed25519 signing (sign_aibom) has no stdlib equivalent, and RFC 8785 (JSON
 # Canonicalization Scheme) canonicalization needs to match byte-for-byte with
-# oc-aibom's Go-side verifier, which a hand-rolled sort_keys/separators convention
+# oc-aibomrun's Go-side verifier, which a hand-rolled sort_keys/separators convention
 # can't guarantee across languages.
 FROM registry.access.redhat.com/ubi9/python-312-minimal@sha256:0ee75328b9fd716773396a1e9f86a9ca8b3cde9818078c43f920d4e556f78c2e
 # Recorded as _metadata.generator_version: the release (X.Y.Z) or commit that

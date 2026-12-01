@@ -115,10 +115,10 @@ oc get pod <pod-name> -n <namespace> -o jsonpath='{.spec.initContainers[*].name}
 
 When the Job completes, the AIBOM appears as a custom resource:
 
-Preferred: the `oc aibomrun` plugin from [`oc-aibom`](https://github.com/gavinsan33/oc-aibom) (a plugin subcommand, not built into `oc`), or the console plugin in the web UI:
+Preferred: the `oc aibomrun` plugin from [`oc-aibomrun`](https://github.com/gavinsan33/oc-aibomrun) (a plugin subcommand, not built into `oc`), or the console plugin in the web UI:
 
 ```bash
-# Requires the oc-aibom plugin
+# Requires the oc-aibomrun plugin
 oc aibomrun list -n <namespace>
 ```
 

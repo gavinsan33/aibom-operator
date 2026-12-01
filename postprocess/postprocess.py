@@ -4328,7 +4328,7 @@ def sign_aibom(aibom):
 
     Asymmetric rather than the HMAC used for discovery/dataset data (see
     generate_snapshot.py's sign_payload): the intended verifiers here --
-    oc-aibom, or anything reading an independently archived copy -- are
+    oc-aibomrun, or anything reading an independently archived copy -- are
     genuinely untrusted relative to the signer, unlike the watcher verifying
     discovery/dataset data, which is an equally trusted, project-controlled
     process. Handing every verifier the same HMAC key here would let any of
@@ -4359,7 +4359,7 @@ def sign_aibom(aibom):
     )
 
     # RFC 8785 (JSON Canonicalization Scheme), not a hand-rolled sort_keys/
-    # separators convention -- the verifier here (oc-aibom, or anything
+    # separators convention -- the verifier here (oc-aibomrun, or anything
     # reading an archived copy) is written in Go, a different language's
     # JSON encoder, which doesn't format floats or escape non-ASCII the same
     # way Python's json module does by default. JCS exists specifically to

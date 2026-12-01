@@ -2628,14 +2628,14 @@ def test_sign_aibom_signature_survives_json_round_trip(monkeypatch, tmp_path):
 
 def test_sign_aibom_matches_go_jcs_reference_output():
     """RFC 8785 is only useful here because two independent implementations
-    (this repo's Python `rfc8785`, and oc-aibom's Go `gowebpki/jcs`) agree
+    (this repo's Python `rfc8785`, and oc-aibomrun's Go `gowebpki/jcs`) agree
     on the canonical bytes for the same logical JSON value -- which a
     hand-rolled sort_keys/separators convention never guaranteed across
     languages (different float formatting, different non-ASCII escaping
     defaults). This locks in a known-good byte string, produced by actually
     running the Go reference implementation against this exact fixture, so
     a future rfc8785 upgrade that drifted from the spec would be caught
-    here rather than only showing up as oc-aibom verify failures.
+    here rather than only showing up as oc-aibomrun verify failures.
     """
     import rfc8785
 

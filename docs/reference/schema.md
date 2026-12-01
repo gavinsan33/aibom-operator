@@ -8,10 +8,10 @@ Because `AIBOM` is namespaced, it follows ordinary Kubernetes RBAC: a user with 
 
 `spec` is immutable once created. The CRD rejects any update that changes it, even from a user with `update` or `patch` on `aiboms.aibom.io`. Deletion is still governed by ordinary `delete` RBAC.
 
-Preferred: the `oc aibomrun` plugin from [`oc-aibom`](https://github.com/gavinsan33/oc-aibom) (a plugin subcommand, not built into `oc`), or the console plugin in the web UI:
+Preferred: the `oc aibomrun` plugin from [`oc-aibomrun`](https://github.com/gavinsan33/oc-aibomrun) (a plugin subcommand, not built into `oc`), or the console plugin in the web UI:
 
 ```bash
-# Requires the oc-aibom plugin
+# Requires the oc-aibomrun plugin
 oc aibomrun list -n <namespace>
 oc aibomrun describe <name> -n <namespace>
 ```
