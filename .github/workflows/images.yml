@@ -1,7 +1,8 @@
 name: Build images
 
 # Every push to main rebuilds the three images as :latest and :<short sha>, which
-# `just deploy` and the dev charts from chart-publish.yml use. Release tags
+# `just deploy` and the dev charts from chart-publish.yml use, and the OLM dev
+# bundle as aibom-operator-bundle:latest, which points at them. Release tags
 # (:X.Y.Z) come from release.yml instead. This replaces Quay's GitHub build
 # triggers, whose generated deploy key GitHub rejects as too short.
 on:
@@ -47,3 +48,29 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ matrix.image }}:latest
             ${{ env.REGISTRY }}/${{ matrix.image }}:${{ steps.sha.outputs.sha }}
+
+  # The dev bundle, so aibom-operator-bundle:latest always matches the :latest
+  # images above. Without it, a bundle pushed by hand drifts from images CI
+  # keeps rebuilding, and an install of it can crash when the operator needs
+  # permissions the old CSV doesn't grant.
+  bundle:
+    runs-on: ubuntu-latest
+    needs: images
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: extractions/setup-just@v2
+
+      - name: Install operator-sdk
+        run: |
+          curl -fsSLo operator-sdk https://github.com/operator-framework/operator-sdk/releases/download/v1.42.3/operator-sdk_linux_amd64
+          sudo install operator-sdk /usr/local/bin/operator-sdk
+
+      - uses: docker/login-action@v3
+        with:
+          registry: quay.io
+          username: ${{ secrets.QUAY_ROBOT_USERNAME }}
+          password: ${{ secrets.QUAY_ROBOT_TOKEN }}
+
+      - name: Build, validate and push the dev bundle
+        run: just bundle --repo=$REGISTRY --out=dist --push
