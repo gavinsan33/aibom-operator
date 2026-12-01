@@ -44,8 +44,8 @@ The webhook always fails open (`failurePolicy: Ignore`): if the service is down 
 | Your cluster | Install |
 |---|---|
 | OpenShift | The operator, from OperatorHub. Namespace admins opt in with an `AIBOMWorkloadNamespace`. |
-| Kubernetes, or working from source | The Helm charts, published to Quay as OCI artifacts. See [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/helm/). |
-| Either, from Git | See [Installing with Argo CD](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/argocd/). |
+| Kubernetes, or working from source | The Helm charts, published to Quay as OCI artifacts. See [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/helm/). |
+| Either, from Git | See [Installing with Argo CD](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/argocd/). |
 
 ### OpenShift
 
@@ -66,7 +66,7 @@ oc get pod <pod-name> -n <namespace> -o jsonpath='{.spec.initContainers[*].name}
 # Should output: aibom-discovery
 ```
 
-The operator keeps each enabled namespace in step with its version, so there's nothing to re-run on upgrade. See [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/) for the command-line install.
+The operator keeps each enabled namespace in step with its version, so there's nothing to re-run on upgrade. See [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/olm/) for the command-line install.
 
 ### Kubernetes
 
@@ -82,9 +82,9 @@ helm upgrade --install aibom-ns-<namespace> oci://quay.io/project-aibom/aibom-wo
   -n <namespace>
 ```
 
-Re-run step 2 whenever you upgrade; a stale `aibom-scripts` ConfigMap can fail pod startup in the namespace. The same charts work on OpenShift; see [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/helm/), including [Kubernetes without OpenShift](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/helm/#kubernetes-without-openshift) for the other differences.
+Re-run step 2 whenever you upgrade; a stale `aibom-scripts` ConfigMap can fail pod startup in the namespace. The same charts work on OpenShift; see [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/helm/), including [Kubernetes without OpenShift](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/helm/#kubernetes-without-openshift) for the other differences.
 
-Without a published chart, `just deploy`, `just deploy-buildconfig`, and `just setup-namespace` do the same from a checkout; see [Development](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/development/).
+Without a published chart, `just deploy`, `just deploy-buildconfig`, and `just setup-namespace` do the same from a checkout; see [Development](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/development/).
 
 ### Reading AIBOMs
 
@@ -108,12 +108,12 @@ oc get aibomrun <name> -n <namespace> -o yaml
 
 ## Documentation
 
-- [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/): choose an install, cluster requirements, verify
-- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/): the operator for OpenShift: install, enable namespaces, configuration, upgrades, uninstalling
-- [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/helm/): the charts, for Kubernetes and working from source
-- [Annotations](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/annotations/): optional `aibom.io/*` experiment metadata
-- [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/troubleshooting/)
-- [Detected Fields](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/CAPABILITIES/): every field the pipeline can populate, and how
-- [AIBOM Schema](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/schema/): how AIBOMs are stored
-- [Configuration](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/configuration/): webhook flags and chart values
-- [Development](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/development/): building, `just` recipes, publishing, repo layout
+- [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/getting-started/): choose an install, cluster requirements, verify
+- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/olm/): the operator for OpenShift: install, enable namespaces, configuration, upgrades, uninstalling
+- [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/helm/): the charts, for Kubernetes and working from source
+- [Annotations](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/annotations/): optional `aibom.io/*` experiment metadata
+- [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/troubleshooting/)
+- [Detected Fields](https://gavinsan33.github.io/project-aibom/aibom-operator/CAPABILITIES/): every field the pipeline can populate, and how
+- [AIBOM Schema](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/schema/): how AIBOMs are stored
+- [Configuration](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/configuration/): webhook flags and chart values
+- [Development](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/development/): building, `just` recipes, publishing, repo layout
