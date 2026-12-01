@@ -18,13 +18,26 @@ import (
 // webhook-configuration.yaml, networkpolicy.yaml and the monitoring binding
 // in postprocess.yaml, with the chart's defaults.
 //
-// OLM doesn't delete these on uninstall, since it didn't create them; the
-// OLM install docs list them for removal.
+// OLM doesn't delete the cluster-scoped ones on uninstall, since it didn't
+// create them; the OLM install docs list them for removal. Run reapplies them
+// on every resync, so a deleted or edited one is restored.
 func (o *Operator) bootstrap(ctx context.Context) error {
 	opts := metav1.ApplyOptions{FieldManager: fieldManager, Force: true}
 
 	if _, err := o.Kube.AdmissionregistrationV1().MutatingWebhookConfigurations().Apply(ctx, o.webhookConfiguration(), opts); err != nil {
 		return fmt.Errorf("apply MutatingWebhookConfiguration: %w", err)
+	}
+
+	// The watcher's writes in its own namespace (the chart's postprocess.yaml
+	// Role). Not a CSV `permissions` entry: in All namespaces mode OLM turns
+	// those into cluster-wide grants, which would let the webhook write Jobs,
+	// ConfigMaps and Secrets in every namespace (#148).
+	rb := rbacv1ac.RoleBinding(webhookName, o.SystemNamespace).
+		WithLabels(map[string]string{managedByLabel: fieldManager}).
+		WithRoleRef(rbacv1ac.RoleRef().WithAPIGroup("rbac.authorization.k8s.io").WithKind("ClusterRole").WithName(SystemClusterRole)).
+		WithSubjects(rbacv1ac.Subject().WithKind("ServiceAccount").WithName(webhookSA).WithNamespace(o.SystemNamespace))
+	if _, err := o.Kube.RbacV1().RoleBindings(o.SystemNamespace).Apply(ctx, rb, opts); err != nil {
+		return fmt.Errorf("apply RoleBinding %s: %w", webhookName, err)
 	}
 
 	// The API server, not a pod, calls the webhook, so without this an

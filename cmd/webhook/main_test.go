@@ -39,6 +39,14 @@ func TestFlagsFromEnvFillsOnlyUnsetFlags(t *testing.T) {
 	if *url != "http://env" || *port != 9443 {
 		t.Fatalf("got url=%q port=%d, want the env URL and the command-line port", *url, *port)
 	}
+	modes := flag.NewFlagSet("t", flag.ContinueOnError)
+	operatorMode := modes.Bool("operator", false, "")
+	if err := flagsFromEnv(modes, func(string) (string, bool) { return "true", true }); err != nil {
+		t.Fatal(err)
+	}
+	if *operatorMode {
+		t.Fatal("AIBOM_OPERATOR must not switch the process into operator mode")
+	}
 	fresh := flag.NewFlagSet("t", flag.ContinueOnError)
 	fresh.Int("port", 8443, "")
 	if err := flagsFromEnv(fresh, func(string) (string, bool) { return "x", true }); err == nil {

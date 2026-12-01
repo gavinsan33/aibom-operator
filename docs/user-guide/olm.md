@@ -71,6 +71,8 @@ oc get aibomns -n team-a
 
 The signing keys aren't created up front: the webhook creates any missing key when it admits the namespace's first instrumented pod, and never replaces one after that. See [Signing Keys](../reference/signing.md).
 
+The operator's own namespace (`project-aibom`) can't be enabled: an `AIBOMWorkloadNamespace` there stays `Ready=False`, since the webhook's postprocess Jobs run there.
+
 Only namespace admins can create an `AIBOMWorkloadNamespace` (the operator aggregates that permission into the `admin` role, not `edit`), since opting in grants the webhook and the namespace's ServiceAccounts write access there. Anyone with `view` can see it.
 
 ### Opting out
@@ -127,6 +129,7 @@ Then uninstall the operator from the console, or delete its Subscription and CSV
 oc delete mutatingwebhookconfiguration aibom-webhook
 oc delete clusterrolebinding aibom-postprocess-monitoring-view
 oc delete networkpolicy aibom-webhook-admission -n project-aibom
+oc delete rolebinding aibom-webhook -n project-aibom
 ```
 
 As with Helm, the CRDs and existing AIBOMs are left in place.

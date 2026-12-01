@@ -56,6 +56,14 @@ func (o *Operator) Reconcile(ctx context.Context, cr *unstructured.Unstructured)
 		}
 		return o.patchFinalizers(ctx, cr, slices.DeleteFunc(slices.Clone(cr.GetFinalizers()), func(f string) bool { return f == Finalizer }))
 	}
+	// The webhook's own namespace is never opted in: the watcher's postprocess
+	// Jobs run there and must not be instrumented, and opting in would grant
+	// every ServiceAccount there, the postprocess one included, the workload
+	// roles.
+	if cr.GetNamespace() == o.SystemNamespace {
+		return o.setReady(ctx, cr, metav1.ConditionFalse, "SystemNamespace",
+			"the operator's own namespace can't be enabled; create the AIBOMWorkloadNamespace in a namespace that runs workloads")
+	}
 	if !slices.Contains(cr.GetFinalizers(), Finalizer) {
 		if err := o.patchFinalizers(ctx, cr, append(cr.GetFinalizers(), Finalizer)); err != nil {
 			return err
@@ -167,11 +175,17 @@ func (o *Operator) patchFinalizers(ctx context.Context, cr *unstructured.Unstruc
 // status update doesn't requeue the object forever.
 func (o *Operator) setReady(ctx context.Context, cr *unstructured.Unstructured, status metav1.ConditionStatus, reason, message string) error {
 	conditions, _, _ := unstructured.NestedSlice(cr.Object, "status", "conditions")
+	transition := metav1.Now().UTC().Format("2006-01-02T15:04:05Z")
 	for _, c := range conditions {
 		m, _ := c.(map[string]any)
-		if m["type"] == "Ready" && m["status"] == string(status) && m["reason"] == reason &&
-			m["message"] == message && m["observedGeneration"] == cr.GetGeneration() {
+		if m["type"] != "Ready" || m["status"] != string(status) {
+			continue
+		}
+		if m["reason"] == reason && m["message"] == message && m["observedGeneration"] == cr.GetGeneration() {
 			return nil
+		}
+		if t, ok := m["lastTransitionTime"].(string); ok {
+			transition = t // same status, so no transition
 		}
 	}
 	ready := map[string]any{
@@ -180,7 +194,7 @@ func (o *Operator) setReady(ctx context.Context, cr *unstructured.Unstructured, 
 		"reason":             reason,
 		"message":            message,
 		"observedGeneration": cr.GetGeneration(),
-		"lastTransitionTime": metav1.Now().UTC().Format("2006-01-02T15:04:05Z"),
+		"lastTransitionTime": transition,
 	}
 	if err := unstructured.SetNestedSlice(cr.Object, []any{ready}, "status", "conditions"); err != nil {
 		return err

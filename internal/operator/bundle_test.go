@@ -68,6 +68,65 @@ func TestBundleClusterRolesMatchChart(t *testing.T) {
 	}
 }
 
+// chartTemplateDocs parses a webhook-chart template's documents, dropping
+// template lines.
+func chartTemplateDocs(t *testing.T, name string) []string {
+	t.Helper()
+	raw, err := os.ReadFile("../../charts/aibom-webhook/templates/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, l := range strings.Split(string(raw), "\n") {
+		if !strings.Contains(l, "{{") {
+			lines = append(lines, l)
+		}
+	}
+	return strings.Split(strings.Join(lines, "\n"), "\n---\n")
+}
+
+func bundleClusterRole(t *testing.T, name string) rbacv1.ClusterRole {
+	t.Helper()
+	raw, err := os.ReadFile(bundleDir + name + "_rbac.authorization.k8s.io_v1_clusterrole.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cr rbacv1.ClusterRole
+	if err := yaml.Unmarshal(raw, &cr); err != nil {
+		t.Fatal(err)
+	}
+	return cr
+}
+
+// The webhook's own-namespace permissions: the chart's postprocess.yaml Role,
+// which the operator binds as a ClusterRole.
+func TestBundleSystemClusterRoleMatchesChart(t *testing.T) {
+	var chart rbacv1.Role
+	for _, doc := range chartTemplateDocs(t, "postprocess.yaml") {
+		var r rbacv1.Role
+		if err := yaml.Unmarshal([]byte(doc), &r); err == nil && r.Kind == "Role" && r.Name == "aibom-webhook" {
+			chart = r
+		}
+	}
+	if chart.Name == "" {
+		t.Fatal("no aibom-webhook Role in charts/aibom-webhook/templates/postprocess.yaml")
+	}
+	if got := bundleClusterRole(t, SystemClusterRole); !reflect.DeepEqual(got.Rules, chart.Rules) {
+		t.Errorf("bundle %s doesn't match the chart's aibom-webhook Role:\nbundle: %+v\nchart:  %+v", SystemClusterRole, got.Rules, chart.Rules)
+	}
+}
+
+func TestBundleViewClusterRoleMatchesChart(t *testing.T) {
+	var chart rbacv1.ClusterRole
+	if err := yaml.Unmarshal([]byte(chartTemplateDocs(t, "aibom-view-clusterrole.yaml")[0]), &chart); err != nil {
+		t.Fatal(err)
+	}
+	got := bundleClusterRole(t, "aibom-view")
+	if !reflect.DeepEqual(got.Rules, chart.Rules) || !reflect.DeepEqual(got.Labels, chart.Labels) {
+		t.Errorf("bundle aibom-view doesn't match the chart's")
+	}
+}
+
 // OLM bundles take one object per file, so the chart's two-CRD file is
 // copied into the bundle as two files.
 func TestBundleCRDsMatchChart(t *testing.T) {

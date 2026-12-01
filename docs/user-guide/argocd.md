@@ -62,7 +62,7 @@ What it does need:
 - **Ordering.** The `AIBOMWorkloadNamespace` CRD exists only once OLM has installed the operator, so a namespace Application that syncs first fails its dry run. Keep the opt-ins in separate Applications with `syncPolicy.retry`, or, in a single Application, put them in a later sync wave with the `SkipDryRunOnMissingResource=true` sync option.
 - **Automatic install plans.** With `installPlanApproval: Manual`, each upgrade waits for someone to approve its InstallPlan outside Git. Use `Automatic`, or `Manual` with `startingCSV` if you want to choose versions yourself.
 
-To upgrade, OLM follows the Subscription's channel; nothing changes in Git. To remove everything, prune the namespace Applications first, so the operator can opt each namespace out, then the operator's. Pruning the Subscription doesn't uninstall the operator: delete its CSV and the three objects OLM leaves behind as described in [Uninstalling](olm.md#uninstalling).
+To upgrade, OLM follows the Subscription's channel; nothing changes in Git. To remove everything, prune the namespace Applications first, so the operator can opt each namespace out, then the operator's. Pruning the Subscription doesn't uninstall the operator: delete its CSV and the objects OLM leaves behind as described in [Uninstalling](olm.md#uninstalling).
 
 ## With the Helm charts
 

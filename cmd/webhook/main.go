@@ -196,9 +196,13 @@ func runOperator(systemNamespace string) int {
 // (upper case, dashes as underscores), e.g. AIBOM_PROMETHEUS_URL. An OLM
 // install has no Helm values: its CSV fixes the args, and an admin changes
 // settings with env vars in the Subscription's spec.config.env instead.
+// OLM applies those to both Deployments, so the flags that choose what the
+// process is (--operator, --strip-finalizers) are never read from the
+// environment, or one setting could turn the webhook into the operator.
 func flagsFromEnv(fs *flag.FlagSet, lookup func(string) (string, bool)) error {
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	set["operator"], set["strip-finalizers"] = true, true
 	var err error
 	fs.VisitAll(func(f *flag.Flag) {
 		env := "AIBOM_" + strings.ToUpper(strings.ReplaceAll(f.Name, "-", "_"))

@@ -206,4 +206,55 @@ func TestBootstrapRegistersWebhook(t *testing.T) {
 	if _, err := o.Kube.RbacV1().ClusterRoleBindings().Get(ctx, monitoringBinding, metav1.GetOptions{}); err != nil {
 		t.Error(err)
 	}
+	rb, err := o.Kube.RbacV1().RoleBindings("project-aibom").Get(ctx, webhookName, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rb.RoleRef.Name != SystemClusterRole || rb.Subjects[0].Name != webhookSA || rb.Subjects[0].Namespace != "project-aibom" {
+		t.Errorf("unexpected system RoleBinding: %+v", rb)
+	}
+}
+
+func TestSystemNamespaceIsNeverEnabled(t *testing.T) {
+	ctx := context.Background()
+	cr := newCR(map[string]any{})
+	cr.SetNamespace("project-aibom")
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "project-aibom"}}
+	o := newOperatorWithDynamic(t, []runtime.Object{cr}, ns)
+	got, err := o.Dynamic.Resource(GVR).Namespace("project-aibom").Get(ctx, CRName, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Reconcile(ctx, got); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = o.Dynamic.Resource(GVR).Namespace("project-aibom").Get(ctx, CRName, metav1.GetOptions{})
+	conditions, _, _ := unstructured.NestedSlice(got.Object, "status", "conditions")
+	if len(conditions) != 1 || conditions[0].(map[string]any)["reason"] != "SystemNamespace" {
+		t.Errorf("conditions = %v, want Ready=False SystemNamespace", conditions)
+	}
+	if n, _ := o.Kube.CoreV1().Namespaces().Get(ctx, "project-aibom", metav1.GetOptions{}); n.Labels[enabledLabel] != "" {
+		t.Errorf("system namespace was labeled: %v", n.Labels)
+	}
+	if rbs, _ := o.Kube.RbacV1().RoleBindings("project-aibom").List(ctx, metav1.ListOptions{}); len(rbs.Items) != 0 {
+		t.Errorf("RoleBindings created in the system namespace: %d", len(rbs.Items))
+	}
+}
+
+func TestReadyTransitionTimeChangesOnlyWithStatus(t *testing.T) {
+	ctx := context.Background()
+	o := newOperator(t, newCR(map[string]any{}))
+	cr := get(t, o)
+	_ = unstructured.SetNestedSlice(cr.Object, []any{map[string]any{
+		"type": "Ready", "status": "True", "reason": "Enabled", "message": "old",
+		"observedGeneration": int64(1), "lastTransitionTime": "2020-01-01T00:00:00Z",
+	}}, "status", "conditions")
+	if err := o.setReady(ctx, cr, metav1.ConditionTrue, "Enabled", "new"); err != nil {
+		t.Fatal(err)
+	}
+	conditions, _, _ := unstructured.NestedSlice(get(t, o).Object, "status", "conditions")
+	c := conditions[0].(map[string]any)
+	if c["message"] != "new" || c["lastTransitionTime"] != "2020-01-01T00:00:00Z" {
+		t.Errorf("condition = %v, want the new message and the old transition time", c)
+	}
 }

@@ -22,6 +22,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/dynamic/dynamicinformer"
 	"k8s.io/client-go/kubernetes"
@@ -47,6 +48,8 @@ const (
 	podMonitorName    = "aibom-vllm-metrics"
 	resyncPeriod      = 10 * time.Minute
 	monitoringBinding = "aibom-postprocess-monitoring-view"
+	// SystemClusterRole holds the webhook's permissions in its own namespace.
+	SystemClusterRole = "aibom-system-webhook"
 )
 
 var (
@@ -65,11 +68,17 @@ type Operator struct {
 // backoff instead of running with no webhook registered.
 //
 // ponytail: one worker and no leader election, so run one replica; owned
-// objects aren't watched, the resync repairs drift within resyncPeriod.
+// objects aren't watched, the resync repairs drift within resyncPeriod (the
+// first bootstrap repeats on the same period).
 func (o *Operator) Run(ctx context.Context) error {
 	if err := o.bootstrap(ctx); err != nil {
 		return fmt.Errorf("bootstrap: %w", err)
 	}
+	go wait.UntilWithContext(ctx, func(ctx context.Context) {
+		if err := o.bootstrap(ctx); err != nil {
+			log.Printf("operator: bootstrap: %v", err)
+		}
+	}, resyncPeriod)
 
 	factory := dynamicinformer.NewDynamicSharedInformerFactory(o.Dynamic, resyncPeriod)
 	informer := factory.ForResource(GVR)

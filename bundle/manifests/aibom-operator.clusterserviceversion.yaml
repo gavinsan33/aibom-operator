@@ -128,29 +128,9 @@ spec:
   install:
     strategy: deployment
     spec:
-      permissions:
-        # The chart's postprocess.yaml Role: postprocess Jobs and their input
-        # ConfigMaps, and each workload namespace's signing key on first use.
-        - serviceAccountName: aibom-webhook
-          rules:
-            - apiGroups: ["batch"]
-              resources: ["jobs"]
-              verbs: ["create", "patch", "delete"]
-            - apiGroups: [""]
-              resources: ["configmaps"]
-              verbs: ["get", "create", "update", "patch", "delete"]
-            - apiGroups: [""]
-              resources: ["secrets"]
-              verbs: ["create"]
-        - serviceAccountName: aibom-operator
-          rules:
-            - apiGroups: ["networking.k8s.io"]
-              resources: ["networkpolicies"]
-              verbs: ["create"]
-            - apiGroups: ["networking.k8s.io"]
-              resources: ["networkpolicies"]
-              resourceNames: ["aibom-webhook-admission"]
-              verbs: ["get", "patch", "update"]
+      # No `permissions`: in All namespaces mode OLM grants those cluster-wide.
+      # The webhook's writes in its own namespace come from the
+      # aibom-system-webhook ClusterRole, which the operator binds there.
       clusterPermissions:
         # Read-only, for the informers (the chart's clusterrole.yaml). The
         # webhook's writes in workload namespaces come from the RoleBindings
@@ -186,7 +166,7 @@ spec:
             # The opt-in label. No create: a namespace is never made here.
             - apiGroups: [""]
               resources: ["namespaces"]
-              verbs: ["get", "list", "watch", "patch"]
+              verbs: ["get", "patch"]
             - apiGroups: [""]
               resources: ["configmaps"]
               verbs: ["create"]
@@ -212,6 +192,7 @@ spec:
             - apiGroups: ["rbac.authorization.k8s.io"]
               resources: ["clusterroles"]
               resourceNames:
+                - aibom-system-webhook
                 - aibom-workload-webhook
                 - aibom-workload-postprocess
                 - aibom-workload-discovery-key-reader
@@ -241,6 +222,14 @@ spec:
               resources: ["podmonitors"]
               resourceNames: ["aibom-vllm-metrics"]
               verbs: ["get", "patch", "update", "delete"]
+            # The admission NetworkPolicy in the operator's namespace.
+            - apiGroups: ["networking.k8s.io"]
+              resources: ["networkpolicies"]
+              verbs: ["create"]
+            - apiGroups: ["networking.k8s.io"]
+              resources: ["networkpolicies"]
+              resourceNames: ["aibom-webhook-admission"]
+              verbs: ["get", "patch", "update"]
             # Releasing our finalizers when a namespace opts out.
             - apiGroups: ["batch"]
               resources: ["jobs"]
