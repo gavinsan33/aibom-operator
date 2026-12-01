@@ -642,6 +642,137 @@ chart-push *args:
         echo "pushed oci://$repo/$chart --version=$version"
     done
 
+# --- OLM ---------------------------------------------------------------------
+
+# Copies bundle/ to <out>/bundle with a version and image tags stamped into the
+# CSV, validates it, and builds the bundle image <repo>/aibom-operator-bundle.
+# Without --version it's the dev build, pointing at the :latest images CI builds
+# from main. --push pushes the image; to try it on a cluster, then run
+# `operator-sdk run bundle <repo>/aibom-operator-bundle:<tag> -n project-aibom`.
+# Needs operator-sdk and docker or podman.
+# Usage: just bundle [--version=X.Y.Z] [--repo=<repo>] [--out=<dir>] [--push]
+[group('olm')]
+bundle *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    repo="{{ default_repo }}"
+    version=""
+    out=dist
+    push=false
+    for arg in {{ args }}; do
+        case "$arg" in
+            --version=*) version="${arg#--version=}" ;;
+            --repo=*) repo="${arg#--repo=}" ;;
+            --out=*) out="${arg#--out=}" ;;
+            --push) push=true ;;
+            *) echo "error: unknown argument '$arg' (expected --version=X.Y.Z, --repo=<repo>, --out=<dir> or --push)" >&2; exit 1 ;;
+        esac
+    done
+    tag=latest
+    if [[ -n "$version" ]]; then
+        [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: --version must be X.Y.Z, got '$version'" >&2; exit 1; }
+        tag="$version"
+    fi
+    engine=docker
+    if ! docker info >/dev/null 2>&1 && command -v podman >/dev/null 2>&1; then engine=podman; fi
+    rm -rf "$out/bundle"
+    mkdir -p "$out"
+    cp -R bundle "$out/bundle"
+    csv="$out/bundle/manifests/aibom-operator.clusterserviceversion.yaml"
+    sed -e "s/0\.0\.0-dev/${version:-0.0.0-dev}/g" \
+        -e "s#quay\.io/project-aibom/\([a-z-]*\):latest#$repo/\1:$tag#g" "$csv" > "$csv.new"
+    mv "$csv.new" "$csv"
+    operator-sdk bundle validate "$out/bundle" --select-optional suite=operatorframework
+    img="$repo/aibom-operator-bundle:$tag"
+    "$engine" build -f "$out/bundle/bundle.Dockerfile" -t "$img" "$out/bundle"
+    if $push; then
+        "$engine" push "$img"
+        echo "pushed $img"
+    fi
+
+# Lays out a release's OLM bundle for community-operators-prod, the repo
+# OpenShift's Community Operators catalog is built from, under
+# <into>/operators/aibom-operator/X.Y.Z, with a release-config.yaml that adds
+# it to the alpha channel (replacing the newest version already there). On the
+# first submission it also adds ci.yaml, catalog-templates/ (from olm/) and
+# the pipeline's FBC Makefile. It doesn't commit, push or open a pull request:
+# it prints the commands for that. Point --into at your clone of your fork of
+# the repo; the default, dist/community-operators, is for looking it over.
+# The bundle comes from the release's aibom-operator-bundle-X.Y.Z.tgz, or from
+# --from=<dir> (e.g. dist/bundle after `just bundle --version=X.Y.Z`).
+# Needs gh and operator-sdk.
+# Usage: just olm-submit [--version=X.Y.Z] [--into=<dir>] [--from=<bundle dir>]
+[group('olm')]
+olm-submit *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    upstream="redhat-openshift-ecosystem/community-operators-prod"
+    pkg=aibom-operator
+    version="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*')"
+    version="${version#v}"
+    into=dist/community-operators
+    from=""
+    for arg in {{ args }}; do
+        case "$arg" in
+            --version=*) version="${arg#--version=}" ;;
+            --into=*) into="${arg#--into=}" ;;
+            --from=*) from="${arg#--from=}" ;;
+            *) echo "error: unknown argument '$arg' (expected --version=X.Y.Z, --into=<dir> or --from=<bundle dir>)" >&2; exit 1 ;;
+        esac
+    done
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: --version must be X.Y.Z, got '$version'" >&2; exit 1; }
+    dest="$into/operators/$pkg"
+    [ ! -e "$dest/$version" ] || { echo "error: $dest/$version already exists" >&2; exit 1; }
+    # Versions already submitted, upstream or in this checkout.
+    upstream_dirs="$(gh api "repos/$upstream/contents/operators/$pkg" -q '.[] | select(.type == "dir") | .name' 2>/dev/null)" || upstream_dirs=""
+    local_dirs="$(ls "$dest" 2>/dev/null || true)"
+    existing="$(printf '%s\n%s\n' "$upstream_dirs" "$local_dirs" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -uV || true)"
+    if grep -qx "$version" <<<"$existing"; then
+        echo "error: $pkg $version is already in $upstream" >&2; exit 1
+    fi
+    prev=""
+    for e in $existing; do
+        [ "$(printf '%s\n' "$e" "$version" | sort -V | head -1)" = "$e" ] && prev="$e"
+    done
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    if [ -n "$from" ]; then
+        src="$from"
+    else
+        repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+        gh release download "v$version" -R "$repo" -p "$pkg-bundle-$version.tgz" -D "$work" \
+            || { echo "error: release v$version has no $pkg-bundle-$version.tgz; pass --from=<bundle dir>" >&2; exit 1; }
+        tar -xzf "$work/$pkg-bundle-$version.tgz" -C "$work"
+        src="$work/bundle"
+    fi
+    grep -q "^  name: $pkg.v$version\$" "$src/manifests/$pkg.clusterserviceversion.yaml" \
+        || { echo "error: $src isn't the $version bundle; build it with just bundle --version=$version" >&2; exit 1; }
+    operator-sdk bundle validate "$src" --select-optional suite=operatorframework
+    mkdir -p "$dest/$version"
+    cp -R "$src/manifests" "$src/metadata" "$dest/$version/"
+    {
+        echo "---"
+        echo "catalog_templates:"
+        echo "  - template_name: basic.yaml"
+        [ -z "$prev" ] || echo "    replaces: $pkg.v$prev"
+        echo "    channels:"
+        echo "      - alpha"
+    } > "$dest/$version/release-config.yaml"
+    if [ -z "$existing" ]; then
+        grep -v '^#' olm/ci.yaml > "$dest/ci.yaml"
+        mkdir -p "$dest/catalog-templates"
+        grep -v '^#' olm/catalog-templates/basic.yaml > "$dest/catalog-templates/basic.yaml"
+        curl -fsSL https://raw.githubusercontent.com/redhat-openshift-ecosystem/operator-pipelines/main/fbc/Makefile -o "$dest/Makefile"
+        echo "First submission: added ci.yaml, catalog-templates/ and Makefile."
+    fi
+    echo "Wrote $dest/$version${prev:+ (replaces $prev)}."
+    echo "To submit, from your clone of your fork of $upstream (every commit needs a DCO sign-off):"
+    echo "  git switch -c $pkg-$version upstream/main"
+    echo "  git add operators/$pkg"
+    echo "  git commit -s -m 'operator $pkg ($version)'"
+    echo "  git push -u origin HEAD"
+    echo "  gh pr create -R $upstream --fill"
+
 # Packages both charts as <version> into <out>, embedding
 # scripts/aibom-scripts/*.py in the namespace chart. A non-empty app_version
 # also sets appVersion.

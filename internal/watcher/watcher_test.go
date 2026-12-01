@@ -2255,7 +2255,7 @@ func TestOnJobEvent_UnknownNamespace_KeepsFinalizer(t *testing.T) {
 	}
 }
 
-func TestStripAllFinalizers(t *testing.T) {
+func TestStripFinalizers(t *testing.T) {
 	withBoth := completedJob("a", "ns-one")
 	withBoth.Finalizers = []string{"other.io/keep", finalizerName}
 	withOurs := completedJob("b", "ns-two")
@@ -2269,7 +2269,7 @@ func TestStripAllFinalizers(t *testing.T) {
 
 	client := fake.NewSimpleClientset(withBoth, withOurs, untouched, podWithOurs, podOther)
 
-	jobs, pods, err := StripAllFinalizers(context.TODO(), client)
+	jobs, pods, err := StripFinalizers(context.TODO(), client, metav1.NamespaceAll)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -2300,7 +2300,7 @@ func TestStripAllFinalizers(t *testing.T) {
 	}
 
 	// Idempotent: a second run (hook retry) has nothing left to do.
-	jobs, pods, err = StripAllFinalizers(context.TODO(), client)
+	jobs, pods, err = StripFinalizers(context.TODO(), client, metav1.NamespaceAll)
 	if err != nil || jobs != 0 || pods != 0 {
 		t.Errorf("second run = %d jobs / %d pods / %v, want 0 / 0 / nil", jobs, pods, err)
 	}

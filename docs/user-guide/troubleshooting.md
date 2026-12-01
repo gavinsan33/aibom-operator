@@ -4,7 +4,7 @@
 
 The webhook fails open: if it can't be reached, pods are created normally and no error is raised. The API server, not a pod, calls the webhook, so a NetworkPolicy in the install namespace that admits only same-namespace ingress makes every admission call time out silently. Workloads then run uninstrumented and no AIBOM is produced, with nothing logged.
 
-The chart ships a NetworkPolicy named `aibom-webhook-admission` that allows ingress to the webhook pod's port 8443. It is on by default; set `networkPolicy.enabled=false` to opt out.
+The chart ships a NetworkPolicy named `aibom-webhook-admission` that allows ingress to the webhook pod's port 8443. It is on by default; set `networkPolicy.enabled=false` to opt out. The operator always creates it.
 
 To check, run a server-side dry run of a bare GPU pod:
 
@@ -33,6 +33,26 @@ oc apply -f https://github.com/gavinsan33/aibom-webhook-service/releases/downloa
 ```
 
 The error message prints this command with the version filled in. The chart from `oci://quay.io/project-aibom/aibom-webhook` includes the CRDs and doesn't hit this.
+
+## An `AIBOMWorkloadNamespace` isn't Ready
+
+With the operator, check the namespace's `AIBOMWorkloadNamespace`; `-o wide` shows the condition's message:
+
+```bash
+oc get aibomns -n <namespace> -o wide
+```
+
+- **No `READY` value at all**: the operator hasn't processed it. Check that it's running and read its log: `oc logs deploy/aibom-operator -n project-aibom`. If the operator pod is crash-looping at startup, the log says which of the webhook configuration, NetworkPolicy or monitoring binding it couldn't create.
+- **`False` with "cannot change roleRef"**: the namespace still has the RoleBindings from an `aibom-workload-namespace` Helm release. Uninstall that release (`helm uninstall aibom-ns-<namespace> -n <namespace>`); the operator recreates them on its next retry.
+- **`True`, with a note that serving-engine metrics aren't scraped**: the cluster has no PodMonitor API, so inference performance telemetry is skipped. Everything else works; set `spec.vllmMetrics: false` to drop the note.
+- **The create is rejected with "must be named default"**: there's one per namespace, and it must be named `default`.
+
+## "denied request" when deleting an AIBOM or opting a namespace in
+
+Two admission policies return these errors, and both are working as intended:
+
+- **`ValidatingAdmissionPolicy 'aibom-records' ... denied request`**: AIBOMs and their telemetry are written only by the postprocess Job, and changing or deleting one takes that right across the whole cluster, so a namespace's own users, admins included, can't remove them. A cluster-admin can, and deleting the namespace deletes them.
+- **`ValidatingAdmissionPolicy 'aibom-workload-namespaces' ... denied request`** (operator install): creating, changing or deleting an `AIBOMWorkloadNamespace` needs the namespace's `admin` role, since it changes RBAC there. `edit` isn't enough, even though the console may offer the action.
 
 ## Namespace chart install fails
 

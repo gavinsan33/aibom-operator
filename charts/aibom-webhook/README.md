@@ -18,7 +18,7 @@ The chart from `oci://quay.io/project-aibom/aibom-webhook` includes the CRDs and
 
 ## Requirements
 
-- OpenShift 4.16 or later, or Kubernetes 1.29 or later.
+- OpenShift 4.17 or later, or Kubernetes 1.30 or later.
 - On Kubernetes, [cert-manager](https://cert-manager.io/), which issues the webhook's TLS certificate. On OpenShift the built-in service CA issues it, so nothing extra is needed.
 - **From the OpenShift Helm catalog: the `AIBOM` and `AIBOMTelemetry` CRDs, installed first.** See "Prerequisite: install the AIBOM CRDs" above.
 - A cluster-admin to install. The chart creates ClusterRoles, ClusterRoleBindings, a MutatingWebhookConfiguration and, from quay.io, the `AIBOM`/`AIBOMTelemetry` CRDs.

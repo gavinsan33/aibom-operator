@@ -10,7 +10,7 @@
   <a href="https://gavinsan33.github.io/project-aibom/aibom-webhook-service/"><img src="https://img.shields.io/badge/docs-Project%20AIBOM-00897b?logo=materialformkdocs&logoColor=white" alt="Documentation"></a>
   <a href="https://github.com/gavinsan33/aibom-webhook-service/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/gavinsan33/aibom-webhook-service/test.yml?branch=main&label=tests" alt="Tests"></a>
   <a href="https://github.com/gavinsan33/aibom-webhook-service/tags"><img src="https://img.shields.io/github/v/tag/gavinsan33/aibom-webhook-service?sort=semver&label=version" alt="Version"></a>
-  <a href="https://gavinsan33.github.io/project-aibom/aibom-webhook-service/"><img src="https://img.shields.io/badge/Kubernetes-1.29%2B-3f51b5?logo=kubernetes&logoColor=white" alt="Kubernetes 1.29+"></a>
+  <a href="https://gavinsan33.github.io/project-aibom/aibom-webhook-service/"><img src="https://img.shields.io/badge/Kubernetes-1.30%2B-3f51b5?logo=kubernetes&logoColor=white" alt="Kubernetes 1.30+"></a>
   <a href="https://github.com/gavinsan33/aibom-webhook-service/blob/main/LICENSE"><img src="https://img.shields.io/github/license/gavinsan33/aibom-webhook-service" alt="License"></a>
 </p>
 
@@ -35,7 +35,7 @@ The webhook always fails open (`failurePolicy: Ignore`): if the service is down 
 
 ## Prerequisites
 
-- OpenShift 4.16+, or Kubernetes 1.29+ with [cert-manager](https://cert-manager.io/) installed. Off OpenShift, see [Kubernetes without OpenShift](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/#kubernetes-without-openshift).
+- OpenShift 4.17+, or Kubernetes 1.30+ with [cert-manager](https://cert-manager.io/) installed. Off OpenShift, see [Kubernetes without OpenShift](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/#kubernetes-without-openshift).
 - `helm` 3.x
 - Cluster-admin (the charts install cluster-scoped RBAC)
 - To build from source: Go 1.26+ and [`just`](https://github.com/casey/just) (`make install-just`)
@@ -79,11 +79,14 @@ oc get aibomrun -n <namespace>
 oc get aibomrun <name> -n <namespace> -o yaml
 ```
 
+On OpenShift you can install an operator through OLM instead, after which namespace admins opt their own namespaces in with an `AIBOMWorkloadNamespace`, with no cluster-admin step per namespace. See [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/).
+
 Without a published chart, `just deploy`, `just deploy-buildconfig`, and `just setup-namespace` do the same from a checkout; see [Development](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/development/).
 
 ## Documentation
 
 - [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/): install, enable a namespace, verify, uninstall
+- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/): the operator, and opting namespaces in without a cluster-admin
 - [Annotations](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/annotations/): optional `aibom.io/*` experiment metadata
 - [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/troubleshooting/)
 - [Detected Fields](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/CAPABILITIES/): every field the pipeline can populate, and how

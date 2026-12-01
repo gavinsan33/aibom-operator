@@ -30,3 +30,11 @@ jobs:
       - uses: extractions/setup-just@v2
 
       - run: just test all
+
+      # The CSV is written by hand; catch a broken one here rather than at
+      # release time.
+      - name: Validate the OLM bundle
+        run: |
+          curl -fsSLo operator-sdk https://github.com/operator-framework/operator-sdk/releases/download/v1.42.3/operator-sdk_linux_amd64
+          sudo install operator-sdk /usr/local/bin/operator-sdk
+          operator-sdk bundle validate ./bundle --select-optional suite=operatorframework

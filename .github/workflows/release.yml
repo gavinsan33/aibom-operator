@@ -10,7 +10,9 @@ name: Release
 #
 # Both chart tarballs are also attached to a GitHub release for the tag, along
 # with aibom-webhook-X.Y.Z-catalog.tgz, the webhook chart without its CRDs, and
-# aibom-crds.yaml, the CRDs it leaves out.
+# aibom-crds.yaml, the CRDs it leaves out. The OLM bundle image
+# (aibom-operator-bundle:X.Y.Z) is pushed too, and its directory is attached as
+# aibom-operator-bundle-X.Y.Z.tgz for a community-operators submission.
 on:
   push:
     tags: ["v*.*.*"]
@@ -44,11 +46,23 @@ jobs:
 
       - name: Refuse to overwrite existing image tags
         run: |
-          for image in aibom-webhook-service aibom-postprocess aibom-discovery; do
+          for image in aibom-webhook-service aibom-postprocess aibom-discovery aibom-operator-bundle; do
             if docker buildx imagetools inspect "$REGISTRY/$image:${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
               echo "$REGISTRY/$image:${{ steps.version.outputs.version }} already exists" >&2; exit 1
             fi
           done
+
+      # Before any push, so a bundle that fails validation stops the release
+      # while nothing is published yet.
+      - uses: extractions/setup-just@v2
+
+      - name: Install operator-sdk
+        run: |
+          curl -fsSLo operator-sdk https://github.com/operator-framework/operator-sdk/releases/download/v1.42.3/operator-sdk_linux_amd64
+          sudo install operator-sdk /usr/local/bin/operator-sdk
+
+      - name: Build and validate the OLM bundle
+        run: just bundle --version=${{ steps.version.outputs.version }} --repo=$REGISTRY --out=dist
 
       - uses: docker/build-push-action@v6
         with:
@@ -74,8 +88,6 @@ jobs:
 
       - uses: azure/setup-helm@v4
 
-      - uses: extractions/setup-just@v2
-
       - name: Log Helm in to Quay
         run: |
           helm registry login quay.io \
@@ -89,6 +101,17 @@ jobs:
       # webhook chart; its users apply aibom-crds.yaml from this release.
       - name: Package the webhook chart and its CRDs for the OpenShift Helm catalog
         run: just _chart-package-catalog dist ${{ steps.version.outputs.version }}
+
+      # From the dist/bundle that `just bundle` stamped and validated above.
+      - uses: docker/build-push-action@v6
+        with:
+          context: dist/bundle
+          file: dist/bundle/bundle.Dockerfile
+          push: true
+          tags: ${{ env.REGISTRY }}/aibom-operator-bundle:${{ steps.version.outputs.version }}
+
+      - name: Package the OLM bundle for community-operators
+        run: tar czf dist/aibom-operator-bundle-${{ steps.version.outputs.version }}.tgz -C dist bundle
 
       # `just catalog-submit` submits aibom-webhook-X.Y.Z-catalog.tgz and the
       # namespace chart's tarball to the OpenShift Helm catalog

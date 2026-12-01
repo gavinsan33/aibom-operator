@@ -15,8 +15,11 @@ import (
 	"time"
 
 	"github.com/gavinsan33/aibom-webhook-service/internal/config"
+	"github.com/gavinsan33/aibom-webhook-service/internal/operator"
 	"github.com/gavinsan33/aibom-webhook-service/internal/watcher"
 	"github.com/gavinsan33/aibom-webhook-service/internal/webhook"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -40,7 +43,11 @@ func main() {
 	flag.BoolVar(&cfg.RegistryLabelLookup, "registry-label-lookup", true, "postprocess Jobs read image labels for git provenance from the image's registry (anonymously) when the cluster has no Image object for it")
 	flag.StringVar(&cfg.DatasetSidecarImage, "dataset-sidecar-image", webhook.DefaultDatasetSidecarImage, "image for the dataset-signing sidecar container")
 	stripFinalizers := flag.Bool("strip-finalizers", false, "remove this project's aibom.io/log-extraction and aibom.io/log-extraction-pod finalizers from every Job and Pod in the cluster, then exit (run by the chart's post-delete hook)")
+	operatorMode := flag.Bool("operator", false, "run the OLM install's operator, which registers the webhook and reconciles AIBOMWorkloadNamespaces, instead of the webhook")
 	flag.Parse()
+	if err := flagsFromEnv(flag.CommandLine, os.LookupEnv); err != nil {
+		log.Fatal(err)
+	}
 
 	if *stripFinalizers {
 		os.Exit(runStripFinalizers())
@@ -49,6 +56,10 @@ func main() {
 	systemNamespace := ownNamespace()
 	if systemNamespace == "" {
 		log.Fatalf("cannot determine own namespace: set the POD_NAMESPACE env var (e.g. via the downward API) or run with a mounted service-account token; postprocess Jobs, signing keys and the public-key guard all require it")
+	}
+
+	if *operatorMode {
+		os.Exit(runOperator(systemNamespace))
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -147,13 +158,61 @@ func runStripFinalizers() int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
-	jobs, pods, err := watcher.StripAllFinalizers(ctx, clientset)
+	jobs, pods, err := watcher.StripFinalizers(ctx, clientset, metav1.NamespaceAll)
 	log.Printf("removed finalizers from %d job(s) and %d pod(s)", jobs, pods)
 	if err != nil {
 		log.Printf("finalizer cleanup incomplete: %v", err)
 		return 1
 	}
 	return 0
+}
+
+// runOperator runs until SIGTERM. Returns the process exit code.
+func runOperator(systemNamespace string) int {
+	restConfig, err := buildRestConfig()
+	if err != nil {
+		log.Printf("cannot build Kubernetes config: %v", err)
+		return 1
+	}
+	op := &operator.Operator{SystemNamespace: systemNamespace}
+	if op.Kube, err = kubernetes.NewForConfig(restConfig); err != nil {
+		log.Printf("cannot build Kubernetes clientset: %v", err)
+		return 1
+	}
+	if op.Dynamic, err = dynamic.NewForConfig(restConfig); err != nil {
+		log.Printf("cannot build dynamic client: %v", err)
+		return 1
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	if err := op.Run(ctx); err != nil {
+		log.Printf("operator: %v", err)
+		return 1
+	}
+	return 0
+}
+
+// flagsFromEnv sets each flag not given on the command line from AIBOM_<NAME>
+// (upper case, dashes as underscores), e.g. AIBOM_PROMETHEUS_URL. An OLM
+// install has no Helm values: its CSV fixes the args, and an admin changes
+// settings with env vars in the Subscription's spec.config.env instead.
+// OLM applies those to both Deployments, so the flags that choose what the
+// process is (--operator, --strip-finalizers) are never read from the
+// environment, or one setting could turn the webhook into the operator.
+func flagsFromEnv(fs *flag.FlagSet, lookup func(string) (string, bool)) error {
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	set["operator"], set["strip-finalizers"] = true, true
+	var err error
+	fs.VisitAll(func(f *flag.Flag) {
+		env := "AIBOM_" + strings.ToUpper(strings.ReplaceAll(f.Name, "-", "_"))
+		if v, ok := lookup(env); ok && !set[f.Name] && err == nil {
+			if serr := fs.Set(f.Name, v); serr != nil {
+				err = fmt.Errorf("%s: %w", env, serr)
+			}
+		}
+	})
+	return err
 }
 
 func buildClientset() (*kubernetes.Clientset, error) {

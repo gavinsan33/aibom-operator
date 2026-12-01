@@ -1,8 +1,10 @@
 # Getting Started
 
+This page installs Project AIBOM with the Helm charts, which work on OpenShift and Kubernetes. On OpenShift you can install the operator through OLM instead, which lets each namespace's admins opt it in without a cluster-admin; see [Installing with OLM](olm.md).
+
 ## Prerequisites
 
-- OpenShift 4.16 or later, or Kubernetes 1.29 or later (see [Kubernetes without OpenShift](#kubernetes-without-openshift)), and `helm` 3.x.
+- OpenShift 4.17 or later, or Kubernetes 1.30 or later (see [Kubernetes without OpenShift](#kubernetes-without-openshift)), and `helm` 3.x.
 - A cluster-admin account. The webhook chart installs cluster-scoped RBAC, including ClusterRoleBindings for the `aibom-postprocess` ServiceAccount (see [Install the webhook](#install-the-webhook)). The workload-namespace chart creates only namespaced RBAC, plus a RoleBinding in the webhook's namespace.
 - To work from source: Go 1.26+, [`just`](https://github.com/casey/just) (run `make install-just` if you don't have it), and `openssl` for local TLS certificates.
 
@@ -48,7 +50,7 @@ The chart installs cluster-scoped RBAC, which a namespace-scoped admin cannot gr
 
 Without `--version`, Helm installs the newest release. Pass `--version=X.Y.Z` to pin one, or `--devel` (or an exact `--version=X.Y.Z-dev.N.g<sha>`) for a dev build from `main` (see [Upgrading](../reference/upgrading.md#versions)).
 
-To manage both charts from Argo CD or OpenShift GitOps instead, see [Installing with Argo CD](argocd.md).
+To manage both charts from Argo CD or OpenShift GitOps instead, see [Installing with Argo CD](argocd.md#with-the-helm-charts).
 
 ## Install from the OpenShift console
 
