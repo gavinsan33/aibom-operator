@@ -146,4 +146,12 @@ oc delete validatingadmissionpolicybinding aibom-records aibom-workload-namespac
 oc delete validatingadmissionpolicy aibom-records aibom-workload-namespaces
 ```
 
+OLM also leaves the bundle's ClusterRoles, which carry its `olm.owner` label but no owner reference:
+
+```bash
+oc delete clusterrole aibom-system-webhook aibom-view aibom-workload-webhook aibom-workload-postprocess \
+  aibom-workload-data aibom-workload-inferenceservices aibom-workload-discovery-key-reader \
+  aibom-workload-dataset-key-reader aibom-workload-namespace-admin aibom-workload-namespace-view
+```
+
 As with Helm, the CRDs and existing AIBOMs are left in place.
