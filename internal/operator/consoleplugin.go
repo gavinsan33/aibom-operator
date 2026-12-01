@@ -55,6 +55,11 @@ func (o *Operator) applyConsolePlugin(ctx context.Context, opts metav1.ApplyOpti
 	if err != nil {
 		return fmt.Errorf("read the OpenShift version: %w", err)
 	}
+	if version == "" {
+		// A ClusterVersion with no desired release yet: say nothing and
+		// change nothing until the next resync can tell.
+		return nil
+	}
 	if !consoleSupportsPlugin(version) {
 		o.noteConsolePluginOnce(ctx, "ConsolePluginUnsupported", fmt.Sprintf(
 			"The AIBOM console plugin needs OpenShift %d.%d or later and this cluster runs %s, so it isn't registered and enabling it in the console has no effect. "+
@@ -68,7 +73,7 @@ func (o *Operator) applyConsolePlugin(ctx context.Context, opts metav1.ApplyOpti
 // registerConsolePlugin mirrors the console chart's consoleplugin.yaml and
 // networkpolicy.yaml. The ConsolePlugin only registers the plugin: enabling
 // it in the console is the checkbox OLM shows on install, from the CSV
-// annotation. Off OpenShift the kind doesn't exist and the plugin is skipped.
+// annotation.
 func (o *Operator) registerConsolePlugin(ctx context.Context, opts metav1.ApplyOptions) error {
 	cp := &unstructured.Unstructured{Object: map[string]any{
 		"apiVersion": "console.openshift.io/v1",
@@ -92,9 +97,6 @@ func (o *Operator) registerConsolePlugin(ctx context.Context, opts metav1.ApplyO
 		},
 	}}
 	if _, err := o.Dynamic.Resource(consolePluginGVR).Apply(ctx, ConsolePluginName, cp, opts); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil
-		}
 		return fmt.Errorf("apply ConsolePlugin: %w", err)
 	}
 
@@ -155,20 +157,21 @@ func consoleSupportsPlugin(version string) bool {
 // process rather than on every resync. With a reason, it also posts a Warning
 // event on the operator's CSV, which the console shows on the operator's
 // Events tab, where an admin who enabled the plugin and sees nothing will
-// look. OLM names the CSV in OPERATOR_CONDITION_NAME.
+// look. OLM names the CSV in OPERATOR_CONDITION_NAME. A failed post is
+// retried on the next resync rather than dropped.
 func (o *Operator) noteConsolePluginOnce(ctx context.Context, reason, message string) {
 	if o.consolePluginNoted {
 		return
 	}
-	o.consolePluginNoted = true
 	log.Printf("operator: %s", message)
 	csvName := os.Getenv("OPERATOR_CONDITION_NAME")
 	if reason == "" || csvName == "" {
+		o.consolePluginNoted = true
 		return
 	}
 	csv, err := o.Dynamic.Resource(csvGVR).Namespace(o.SystemNamespace).Get(ctx, csvName, metav1.GetOptions{})
 	if err != nil {
-		log.Printf("operator: can't post the console plugin warning on CSV %s: %v", csvName, err)
+		log.Printf("operator: can't post the console plugin warning on CSV %s, retrying on the next resync: %v", csvName, err)
 		return
 	}
 	now := metav1.Now()
@@ -183,6 +186,8 @@ func (o *Operator) noteConsolePluginOnce(ctx context.Context, reason, message st
 		FirstTimestamp: now, LastTimestamp: now, Count: 1,
 	}
 	if _, err := o.Kube.CoreV1().Events(o.SystemNamespace).Create(ctx, event, metav1.CreateOptions{}); err != nil {
-		log.Printf("operator: can't post the console plugin warning: %v", err)
+		log.Printf("operator: can't post the console plugin warning, retrying on the next resync: %v", err)
+		return
 	}
+	o.consolePluginNoted = true
 }

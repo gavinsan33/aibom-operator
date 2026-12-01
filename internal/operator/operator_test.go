@@ -382,23 +382,56 @@ func TestConsolePluginSkippedOffOpenShift(t *testing.T) {
 func TestBootstrapRegistersConsolePlugin(t *testing.T) {
 	ctx := context.Background()
 	o := newOperatorWithDynamic(t, []runtime.Object{newCR(map[string]any{}), clusterVersion("4.22.3")})
-	// The fake dynamic client can't apply an unregistered kind, so capture
-	// the apply instead.
-	var applied map[string]any
-	o.Dynamic.(*dynamicfake.FakeDynamicClient).PrependReactor("patch", "consoleplugins", func(a k8stesting.Action) (bool, runtime.Object, error) {
-		if err := json.Unmarshal(a.(k8stesting.PatchAction).GetPatch(), &applied); err != nil {
-			t.Fatal(err)
-		}
-		return true, &unstructured.Unstructured{Object: applied}, nil
-	})
+	applied := captureConsolePluginApply(t, o)
 	if err := o.bootstrap(ctx); err != nil {
 		t.Fatal(err)
 	}
-	svc, _, _ := unstructured.NestedMap(applied, "spec", "backend", "service")
+	svc, _, _ := unstructured.NestedMap(*applied, "spec", "backend", "service")
 	if svc["name"] != ConsolePluginName || svc["namespace"] != "project-aibom" || svc["port"] != float64(consolePluginPort) {
 		t.Errorf("unexpected ConsolePlugin backend: %+v", svc)
 	}
 	if _, err := o.Kube.NetworkingV1().NetworkPolicies("project-aibom").Get(ctx, ConsolePluginName+"-console-ingress", metav1.GetOptions{}); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestConsolePluginLeftAloneWithoutAVersion(t *testing.T) {
+	ctx := context.Background()
+	o := newOperatorWithDynamic(t, []runtime.Object{newCR(map[string]any{}), clusterVersion(""), existingConsolePlugin()})
+	if err := o.bootstrap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := o.Dynamic.Resource(consolePluginGVR).Get(ctx, ConsolePluginName, metav1.GetOptions{}); err != nil {
+		t.Error("a ConsolePlugin was removed while the OpenShift version was unknown")
+	}
+	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
+		t.Errorf("warned about an unknown version: %d events", len(events.Items))
+	}
+}
+
+// A warning that couldn't be posted (the CSV not readable yet) is retried on
+// the next resync instead of being dropped.
+func TestConsolePluginWarningRetried(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("OPERATOR_CONDITION_NAME", "aibom-operator.v1.2.3")
+	o := newOperatorWithDynamic(t, []runtime.Object{newCR(map[string]any{}), clusterVersion("4.21.9")})
+	if err := o.bootstrap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
+		t.Fatalf("posted an event with no CSV to attach it to")
+	}
+	csv := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "operators.coreos.com/v1alpha1", "kind": "ClusterServiceVersion",
+		"metadata": map[string]any{"name": "aibom-operator.v1.2.3", "namespace": "project-aibom", "uid": "csv-uid"},
+	}}
+	if _, err := o.Dynamic.Resource(csvGVR).Namespace("project-aibom").Create(ctx, csv, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.bootstrap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 1 {
+		t.Errorf("want the warning posted on the retry, got %d events", len(events.Items))
 	}
 }

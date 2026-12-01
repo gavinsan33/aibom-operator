@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -192,5 +193,14 @@ func TestBundleConsolePluginName(t *testing.T) {
 	}
 	if _, err := os.Stat(bundleDir + ConsolePluginName + "_v1_service.yaml"); err != nil {
 		t.Error(err)
+	}
+	// The plugin's image is pinned (it isn't restamped by just bundle) in
+	// relatedImages and in its Deployment; a bump has to change both.
+	tags := map[string]bool{}
+	for _, m := range regexp.MustCompile(`aibom-console-plugin:(\S+)`).FindAllStringSubmatch(string(csv), -1) {
+		tags[m[1]] = true
+	}
+	if len(tags) != 1 {
+		t.Errorf("the CSV pins the console plugin at %d different tags, want one: %v", len(tags), tags)
 	}
 }
