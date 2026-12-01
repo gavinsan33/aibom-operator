@@ -38,7 +38,7 @@ spec:
   sourceNamespace: openshift-marketplace
 ```
 
-Check that both Deployments are running:
+Check that the three Deployments (the webhook, the operator and the console plugin) are running:
 
 ```bash
 oc get csv,deployments -n project-aibom
@@ -46,6 +46,10 @@ oc get csv,deployments -n project-aibom
 
 !!! note "Installing enables no namespaces"
     OLM installs the operator in **All namespaces** mode, the only one it supports. That's the set of namespaces the operator watches for `AIBOMWorkloadNamespace` objects, not the set it instruments: right after install, no namespace is enabled and no pod is touched. A namespace is enabled only once an `AIBOMWorkloadNamespace` exists in it, which takes an admin of that namespace, and disabled again when it's deleted.
+
+## Enable the console plugin
+
+The operator deploys the [AIBOM console plugin](https://gavinsan33.github.io/project-aibom/aibom-console-plugin/), so there's no separate chart to install. Choose **Enable** under **Console plugin** on the install page, or later on the operator's details page (**Console plugin: Disabled** → **Enabled**). The console reloads with the AIBOM views once the plugin's pods are ready.
 
 ## Opt a namespace in
 
@@ -106,7 +110,7 @@ spec:
 | `debug.keepPostprocessJobs` | `AIBOM_DEBUG_KEEP_POSTPROCESS_JOBS` |
 | `debug.telemetryAllPods` | `AIBOM_DEBUG_TELEMETRY_ALL_PODS` |
 
-OLM applies the variables to both Deployments; the operator ignores the webhook's. Some chart values have no equivalent, because the OLM install fixes them:
+OLM applies the variables to every Deployment; the operator and the console plugin ignore the webhook's. Some chart values have no equivalent, because the OLM install fixes them:
 
 - `tls.provider` is always the service-ca operator.
 - `webhook.failurePolicy`, `reinvocationPolicy` and `namespaceSelectorLabel` keep the chart's defaults (`Ignore`, `Never`, `aibom.io/enabled=true`).
@@ -115,7 +119,7 @@ OLM applies the variables to both Deployments; the operator ignores the webhook'
 
 ## Moving from the Helm charts
 
-Uninstall the Helm releases first, every namespace's `aibom-workload-namespace` release and then `aibom-webhook`, and then install the operator. The two installs create objects with the same names, and the RoleBindings the operator creates point at ClusterRoles rather than the chart's Roles, which an existing RoleBinding can't be changed to. The AIBOM CRDs and existing AIBOMs are left in place by `helm uninstall` and kept by the operator.
+Uninstall the Helm releases first, every namespace's `aibom-workload-namespace` release, then `aibom-webhook` and the `aibom-console` plugin release, and then install the operator. The two installs create objects with the same names, and the RoleBindings the operator creates point at ClusterRoles rather than the chart's Roles, which an existing RoleBinding can't be changed to. The AIBOM CRDs and existing AIBOMs are left in place by `helm uninstall` and kept by the operator.
 
 ## Uninstalling
 
@@ -125,12 +129,13 @@ Opt every namespace out first, while the operator is still running, so it can re
 oc delete aibomworkloadnamespaces --all -A
 ```
 
-Then uninstall the operator from the console, or delete its Subscription and CSV. OLM doesn't remove what the operator itself created, so delete those by hand:
+Disable the console plugin (the operator's details page, **Console plugin** → **Disabled**), so the console doesn't keep trying to load it. Then uninstall the operator from the console, or delete its Subscription and CSV. OLM doesn't remove what the operator itself created, so delete those by hand:
 
 ```bash
 oc delete mutatingwebhookconfiguration aibom-webhook
 oc delete clusterrolebinding aibom-postprocess-monitoring-view
-oc delete networkpolicy aibom-webhook-admission -n project-aibom
+oc delete consoleplugin aibom-console-plugin
+oc delete networkpolicy aibom-webhook-admission aibom-console-plugin-console-ingress -n project-aibom
 oc delete rolebinding aibom-webhook -n project-aibom
 oc delete validatingadmissionpolicybinding aibom-records aibom-workload-namespaces
 oc delete validatingadmissionpolicy aibom-records aibom-workload-namespaces
