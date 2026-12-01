@@ -47,6 +47,13 @@ oc get aibomns -n <namespace> -o wide
 - **`True`, with a note that serving-engine metrics aren't scraped**: the cluster has no PodMonitor API, so inference performance telemetry is skipped. Everything else works; set `spec.vllmMetrics: false` to drop the note.
 - **The create is rejected with "must be named default"**: there's one per namespace, and it must be named `default`.
 
+## "denied request" when deleting an AIBOM or opting a namespace in
+
+Two admission policies return these errors, and both are working as intended:
+
+- **`ValidatingAdmissionPolicy 'aibom-records' ... denied request`**: AIBOMs and their telemetry are written only by the postprocess Job, and changing or deleting one takes that right across the whole cluster, so a namespace's own users, admins included, can't remove them. A cluster-admin can, and deleting the namespace deletes them.
+- **`ValidatingAdmissionPolicy 'aibom-workload-namespaces' ... denied request`** (operator install): creating, changing or deleting an `AIBOMWorkloadNamespace` needs the namespace's `admin` role, since it changes RBAC there. `edit` isn't enough, even though the console may offer the action.
+
 ## Namespace chart install fails
 
 On a first install, the namespace chart checks the webhook's configuration on the cluster and refuses to install into a namespace it would ignore. Nothing has been created when it fails. Each error says what to do:
