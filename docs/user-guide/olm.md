@@ -16,7 +16,7 @@ oc create namespace project-aibom
 operator-sdk run bundle quay.io/project-aibom/aibom-operator-bundle:<version> -n project-aibom
 ```
 
-Once the operator is in a catalog on your cluster, a Subscription installs it like any other operator, which also makes it easy to manage from Git (with Argo CD, for example):
+Once the operator is in a catalog on your cluster, a Subscription installs it like any other operator. To manage it and the namespace opt-ins from Git, see [Installing with Argo CD](argocd.md#with-the-operator).
 
 ```yaml
 apiVersion: operators.coreos.com/v1

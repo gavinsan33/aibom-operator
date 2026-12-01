@@ -11,8 +11,8 @@ To filter, inspect, and compare the resulting `AIBOM` custom resources, see the 
 
 ## How it works
 
-1. An admin labels a namespace: `oc label namespace my-ns aibom.io/enabled=true`.
-2. An admin installs the `aibom-workload-namespace` chart in that namespace, once per namespace. It adds the `aibom-scripts` ConfigMap, the RBAC workloads and the webhook need there, and the HMAC signing keys (see [Getting Started](user-guide/getting-started.md#enable-a-workload-namespace)).
+1. A namespace is opted in. With the Helm charts, an admin labels it `aibom.io/enabled=true` and installs the `aibom-workload-namespace` chart there, which adds the `aibom-scripts` ConfigMap, the RBAC workloads and the webhook need, and the HMAC signing keys (see [Getting Started](user-guide/getting-started.md#enable-a-workload-namespace)).
+2. With the operator on OpenShift, the namespace's own admin creates an `AIBOMWorkloadNamespace` instead, and the operator adds the label and the same objects (see [Installing with OLM](user-guide/olm.md)).
 3. A user submits a Job, JobSet, PyTorchJob, or RayJob in that namespace.
 4. The Kubernetes API server calls the webhook before creating the pod.
 5. The webhook injects an `aibom-discovery` init container (hardware snapshot), dataset detection hooks, and an `aibom.io/instrumented: "true"` label.
@@ -69,6 +69,7 @@ The webhook always fails open (`failurePolicy: Ignore`): if the service is down,
 ## Where to go next
 
 - [Getting Started](user-guide/getting-started.md): install the webhook and enable a namespace.
+- [Installing with OLM](user-guide/olm.md): the operator for OpenShift, where namespace admins opt their own namespaces in.
 - [Annotations](user-guide/annotations.md): add experiment metadata to your Jobs.
 - [Troubleshooting](user-guide/troubleshooting.md): workloads running uninstrumented.
 - [Detected Fields](CAPABILITIES.md): every field the pipeline can populate and how.

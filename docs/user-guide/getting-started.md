@@ -1,5 +1,7 @@
 # Getting Started
 
+This page installs Project AIBOM with the Helm charts, which work on OpenShift and Kubernetes. On OpenShift you can install the operator through OLM instead, which lets each namespace's admins opt it in without a cluster-admin; see [Installing with OLM](olm.md).
+
 ## Prerequisites
 
 - OpenShift 4.16 or later, or Kubernetes 1.29 or later (see [Kubernetes without OpenShift](#kubernetes-without-openshift)), and `helm` 3.x.
@@ -48,7 +50,7 @@ The chart installs cluster-scoped RBAC, which a namespace-scoped admin cannot gr
 
 Without `--version`, Helm installs the newest release. Pass `--version=X.Y.Z` to pin one, or `--devel` (or an exact `--version=X.Y.Z-dev.N.g<sha>`) for a dev build from `main` (see [Upgrading](../reference/upgrading.md#versions)).
 
-To manage both charts from Argo CD or OpenShift GitOps instead, see [Installing with Argo CD](argocd.md).
+To manage both charts from Argo CD or OpenShift GitOps instead, see [Installing with Argo CD](argocd.md#with-the-helm-charts).
 
 ## Install from the OpenShift console
 

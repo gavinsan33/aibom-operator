@@ -2,7 +2,9 @@
 
 ## Upgrade order
 
-Run these in order, as a cluster-admin, for each upgrade:
+With the operator, OLM upgrades everything when a new version appears in the Subscription's channel: the CRDs, both Deployments and, through the operator, every opted-in namespace's scripts and RBAC. Nothing below is needed; with `installPlanApproval: Manual`, approve the upgrade's InstallPlan.
+
+With the Helm charts, run these in order, as a cluster-admin, for each upgrade:
 
 1. **Update the CRDs.** Helm installs the contents of a chart's `crds/` directory once and never updates them, so `helm upgrade` leaves the `AIBOM` and `AIBOMTelemetry` CRDs as they were. From a checkout, `just deploy` re-applies the CRD file on every run. With the published chart, apply it yourself:
 
@@ -59,7 +61,7 @@ Set `cacheImages.enabled=false` to keep pulling the injected images from Quay.
 
 ## Versions
 
-Releases are published from `vX.Y.Z` git tags. Each release publishes both charts at version `X.Y.Z` and all three images (webhook, postprocess, discovery) tagged `X.Y.Z`, and the charts' image tags default to their own version, so installing a chart version always runs the same images. A release is never republished. With no `--version`, Helm installs the newest release; pass `--version=X.Y.Z` to pin one.
+Releases are published from `vX.Y.Z` git tags. Each release publishes both charts at version `X.Y.Z`, the OLM bundle as `quay.io/project-aibom/aibom-operator-bundle:X.Y.Z`, and all three images (webhook, postprocess, discovery) tagged `X.Y.Z`, and the charts' image tags default to their own version, so installing a chart version always runs the same images. A release is never republished. With no `--version`, Helm installs the newest release; pass `--version=X.Y.Z` to pin one.
 
 Merges to `main` also publish dev builds of the charts, versioned after the last release (e.g. `0.1.1-dev.5.gabc1234`), using the `latest` images. Helm skips these unless you pass `--devel` or the exact version. To install the newest dev build, add `--devel` to both install commands:
 

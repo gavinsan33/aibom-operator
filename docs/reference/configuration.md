@@ -1,5 +1,7 @@
 # Configuration
 
+This page covers the Helm charts. An OLM install has no chart values; it takes the server flags below as environment variables, set in its Subscription (see [Installing with OLM](../user-guide/olm.md#configuration)).
+
 Set chart values with `--set key=value` or `-f values.yaml` on `helm upgrade --install`. Each table lists the value, its default and what it does. The commented defaults are in `charts/aibom-webhook/values.yaml` and `charts/aibom-workload-namespace/values.yaml`.
 
 ## `aibom-webhook` chart
@@ -64,6 +66,8 @@ Set chart values with `--set key=value` or `-f values.yaml` on `helm upgrade --i
 
 The webhook binary takes these flags. The chart sets them from the values above, so don't pass them directly when installing with the chart.
 
+Any flag not given on the command line can also be set with an environment variable named `AIBOM_` plus the flag's name in upper case with underscores, such as `AIBOM_PROMETHEUS_URL` for `--prometheus-url`. A flag on the command line wins. This is how an OLM install is configured.
+
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--tls-cert` | `/certs/tls.crt` | Path to the TLS certificate |
@@ -79,4 +83,5 @@ The webhook binary takes these flags. The chart sets them from the values above,
 | `--prometheus-url` | `https://thanos-querier.openshift-monitoring.svc:9091` | See `prometheus.url`. |
 | `--debug-keep-postprocess-jobs`, `--debug-telemetry-all-pods` | `false` | See `debug.*`. |
 | `--registry-label-lookup` | `true` | See `gitProvenance.registryLookup`. |
+| `--operator` | `false` | Runs the OLM install's operator instead of the webhook: registers the webhook and reconciles `AIBOMWorkloadNamespace` objects. The operator's Deployment in the CSV sets it. |
 | `--strip-finalizers` | `false` | Removes this project's `aibom.io/log-extraction` and `aibom.io/log-extraction-pod` finalizers from every Job and Pod in the cluster, then exits. The chart's post-delete hook runs it. |
