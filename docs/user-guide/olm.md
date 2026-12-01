@@ -73,7 +73,9 @@ The signing keys aren't created up front: the webhook creates any missing key wh
 
 The operator's own namespace (`project-aibom`) can't be enabled: an `AIBOMWorkloadNamespace` there stays `Ready=False`, since the webhook's postprocess Jobs run there.
 
-Only namespace admins can create an `AIBOMWorkloadNamespace` (the operator aggregates that permission into the `admin` role, not `edit`), since opting in grants the webhook and the namespace's ServiceAccounts write access there. Anyone with `view` can see it.
+Only namespace admins can create, change or delete an `AIBOMWorkloadNamespace`, since opting in or out changes who can do what in the namespace: the operator creates RoleBindings there. An admission policy (`aibom-workload-namespaces`) checks that the requester can create RoleBindings in the namespace, which `admin` can and `edit` can't, so it holds even though OLM gives `edit` write access to the CRD. Anyone with `view` can see it.
+
+AIBOMs and their telemetry are read-only to everyone in the namespace, as with the Helm install: an admission policy (`aibom-records`) lets only the postprocess Job write them, and only someone with that right across the whole cluster, such as a cluster-admin, change or delete one. Deleting the namespace still deletes its AIBOMs.
 
 ### Opting out
 
@@ -130,6 +132,8 @@ oc delete mutatingwebhookconfiguration aibom-webhook
 oc delete clusterrolebinding aibom-postprocess-monitoring-view
 oc delete networkpolicy aibom-webhook-admission -n project-aibom
 oc delete rolebinding aibom-webhook -n project-aibom
+oc delete validatingadmissionpolicybinding aibom-records aibom-workload-namespaces
+oc delete validatingadmissionpolicy aibom-records aibom-workload-namespaces
 ```
 
 As with Helm, the CRDs and existing AIBOMs are left in place.

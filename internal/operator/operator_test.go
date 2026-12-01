@@ -206,6 +206,15 @@ func TestBootstrapRegistersWebhook(t *testing.T) {
 	if _, err := o.Kube.RbacV1().ClusterRoleBindings().Get(ctx, monitoringBinding, metav1.GetOptions{}); err != nil {
 		t.Error(err)
 	}
+	for _, name := range []string{RecordsPolicy, WorkloadNamespacePolicy} {
+		if _, err := o.Kube.AdmissionregistrationV1().ValidatingAdmissionPolicies().Get(ctx, name, metav1.GetOptions{}); err != nil {
+			t.Errorf("policy %s: %v", name, err)
+		}
+		b, err := o.Kube.AdmissionregistrationV1().ValidatingAdmissionPolicyBindings().Get(ctx, name, metav1.GetOptions{})
+		if err != nil || b.Spec.PolicyName != name {
+			t.Errorf("binding %s: %v %+v", name, err, b)
+		}
+	}
 	rb, err := o.Kube.RbacV1().RoleBindings("project-aibom").Get(ctx, webhookName, metav1.GetOptions{})
 	if err != nil {
 		t.Fatal(err)

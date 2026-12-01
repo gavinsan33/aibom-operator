@@ -1,0 +1,41 @@
+# Only the postprocess Job writes AIBOMs and their telemetry. Anyone with the
+# same right cluster-wide (cluster-admins, the garbage collector, the
+# namespace controller deleting a namespace) is allowed too; a grant that
+# covers only one namespace isn't. Enforced by the API server itself, so unlike
+# the webhook (failurePolicy: Ignore) it holds while the webhook is down. The
+# OLM operator creates the same policy (internal/operator/policy.go;
+# TestRecordsPolicyMatchesChart keeps them equal), where it matters most: OLM
+# gives every namespace's edit and admin roles write access to the CRDs.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: aibom-records
+  labels:
+    {{- include "aibom-webhook.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["aibom.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["aiboms", "aibomtelemetries"]
+  variables:
+    - name: verb
+      expression: "request.operation == 'CREATE' ? 'create' : request.operation == 'DELETE' ? 'delete' : 'update'"
+  validations:
+    - expression: >-
+        request.userInfo.username == 'system:serviceaccount:{{ include "aibom-webhook.namespace" . }}:aibom-postprocess' ||
+        authorizer.group('aibom.io').resource(request.resource.resource).check(variables.verb).allowed()
+      message: AIBOMs and their telemetry are written only by the AIBOM postprocess Job; changing or deleting them needs that right cluster-wide
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: aibom-records
+  labels:
+    {{- include "aibom-webhook.labels" . | nindent 4 }}
+spec:
+  policyName: aibom-records
+  validationActions: [Deny]

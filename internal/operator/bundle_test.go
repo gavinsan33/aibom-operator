@@ -1,11 +1,13 @@
 package operator
 
 import (
+	"encoding/json"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 
+	admissionv1 "k8s.io/api/admissionregistration/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"sigs.k8s.io/yaml"
 )
@@ -143,5 +145,37 @@ func TestBundleCRDsMatchChart(t *testing.T) {
 		if strings.Trim(string(bundle), "\n") != strings.Trim(docs[i], "\n") {
 			t.Errorf("bundle/manifests/%s differs from document %d of charts/aibom-webhook/crds/aibom-crd.yaml; copy it over", name, i+1)
 		}
+	}
+}
+
+// The operator and the aibom-webhook chart create the same records policy, so
+// both installs protect AIBOMs the same way.
+func TestRecordsPolicyMatchesChart(t *testing.T) {
+	raw, err := os.ReadFile("../../charts/aibom-webhook/templates/admission-policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.ReplaceAll(string(raw), `{{ include "aibom-webhook.namespace" . }}`, "project-aibom")
+	var lines []string
+	for _, l := range strings.Split(s, "\n") {
+		if !strings.Contains(l, "{{") {
+			lines = append(lines, l)
+		}
+	}
+	var chart admissionv1.ValidatingAdmissionPolicy
+	if err := yaml.Unmarshal([]byte(strings.Split(strings.Join(lines, "\n"), "\n---\n")[0]), &chart); err != nil {
+		t.Fatal(err)
+	}
+
+	applied, err := json.Marshal((&Operator{SystemNamespace: "project-aibom"}).recordsPolicy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var op admissionv1.ValidatingAdmissionPolicy
+	if err := json.Unmarshal(applied, &op); err != nil {
+		t.Fatal(err)
+	}
+	if chart.Name != op.Name || !reflect.DeepEqual(chart.Spec, op.Spec) {
+		t.Errorf("chart admission-policy.yaml and the operator's records policy differ:\nchart:    %+v\noperator: %+v", chart.Spec, op.Spec)
 	}
 }

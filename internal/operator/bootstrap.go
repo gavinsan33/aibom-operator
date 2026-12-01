@@ -15,8 +15,9 @@ import (
 
 // bootstrap applies the cluster-wide objects the aibom-webhook chart creates
 // but an OLM bundle can't carry. They mirror the chart's
-// webhook-configuration.yaml, networkpolicy.yaml and the monitoring binding
-// in postprocess.yaml, with the chart's defaults.
+// webhook-configuration.yaml, admission-policy.yaml, networkpolicy.yaml and
+// the monitoring binding in postprocess.yaml, with the chart's defaults, plus
+// the AIBOMWorkloadNamespace policy, which only the operator needs.
 //
 // OLM doesn't delete the cluster-scoped ones on uninstall, since it didn't
 // create them; the OLM install docs list them for removal. Run reapplies them
@@ -26,6 +27,10 @@ func (o *Operator) bootstrap(ctx context.Context) error {
 
 	if _, err := o.Kube.AdmissionregistrationV1().MutatingWebhookConfigurations().Apply(ctx, o.webhookConfiguration(), opts); err != nil {
 		return fmt.Errorf("apply MutatingWebhookConfiguration: %w", err)
+	}
+
+	if err := o.applyPolicies(ctx, opts); err != nil {
+		return err
 	}
 
 	// The watcher's writes in its own namespace (the chart's postprocess.yaml

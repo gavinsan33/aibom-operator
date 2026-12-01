@@ -77,7 +77,7 @@ OpenShift's Community Operators catalog is built from [redhat-openshift-ecosyste
 3. The first pull request is reviewed by a maintainer. After that, a pull request from someone listed in `reviewers` in `olm/ci.yaml` merges automatically once the pipeline passes.
 4. Merging publishes the bundle; the pipeline then opens a second pull request adding it to the catalog templates, which puts it in OperatorHub once that merges and the catalogs are rebuilt.
 
-`olm/ci.yaml` maps the template to the OpenShift versions the operator supports (4.16 and later); add new versions there and in the submitted copy as they ship.
+`olm/ci.yaml` maps the template to the OpenShift versions the operator supports (4.17 and later); add new versions there and in the submitted copy as they ship.
 
 ## Publishing to the OpenShift Helm catalog
 

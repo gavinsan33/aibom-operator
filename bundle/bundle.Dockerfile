@@ -7,6 +7,6 @@ LABEL operators.operatorframework.io.bundle.metadata.v1=metadata/
 LABEL operators.operatorframework.io.bundle.package.v1=aibom-operator
 LABEL operators.operatorframework.io.bundle.channels.v1=alpha
 LABEL operators.operatorframework.io.bundle.channel.default.v1=alpha
-LABEL com.redhat.openshift.versions=v4.16
+LABEL com.redhat.openshift.versions=v4.17
 COPY manifests /manifests/
 COPY metadata /metadata/

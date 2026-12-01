@@ -2,7 +2,7 @@
 # operators/aibom-operator/ci.yaml in community-operators-prod, copied there by
 # `just olm-submit` on the first submission. File-based catalog with a basic
 # template, so the channel is the bundle's own (alpha) rather than a generated
-# semver name. Map each OpenShift version the operator supports (4.16+).
+# semver name. Map each OpenShift version the operator supports (4.17+).
 reviewers:
   - gavinsan33
 fbc:
@@ -11,7 +11,6 @@ fbc:
     - template_name: basic.yaml
       type: olm.template.basic
       catalog_names:
-        - v4.16
         - v4.17
         - v4.18
         - v4.19
