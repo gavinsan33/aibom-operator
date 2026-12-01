@@ -37,6 +37,8 @@ As a cluster-admin, in the OpenShift console:
 2. Click **Install**. Keep the defaults: installation mode **All namespaces on the cluster**, and the suggested namespace `project-aibom`.
 3. Wait until **Operators → Installed Operators** shows the operator as **Succeeded**.
 
+"All namespaces" is the set of namespaces the operator watches, and the only mode it supports. It doesn't enable any of them: after install, no namespace is instrumented until one is opted in, as below.
+
 Or from the command line:
 
 ```bash
@@ -47,7 +49,7 @@ kind: OperatorGroup
 metadata:
   name: aibom-operator
   namespace: project-aibom
-spec: {}
+spec: {}   # All namespaces mode: watches every namespace, enables none
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
@@ -65,7 +67,7 @@ oc get csv -n project-aibom -w   # until PHASE is Succeeded
 
 ## Enable a namespace
 
-An admin of the namespace, not necessarily a cluster-admin, creates one `AIBOMWorkloadNamespace` named `default` in it:
+Namespaces are opted in one at a time. An admin of the namespace, not necessarily a cluster-admin, creates one `AIBOMWorkloadNamespace` named `default` in it:
 
 ```bash
 oc apply -n <namespace> -f - <<'YAML'

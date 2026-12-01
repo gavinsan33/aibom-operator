@@ -8,7 +8,7 @@ The OLM install needs OpenShift, since it relies on the service-ca operator for 
 
 ## Install the operator
 
-Install it from OperatorHub, as a cluster-admin, as shown in [Getting Started](getting-started.md#install-the-operator): from the console, or with an OperatorGroup and a Subscription to the `aibom-operator` package in the `community-operators` catalog. `AllNamespaces` is the only install mode supported. To manage it and the namespace opt-ins from Git, see [Installing with Argo CD](argocd.md#with-the-operator).
+Install it from OperatorHub, as a cluster-admin, as shown in [Getting Started](getting-started.md#install-the-operator): from the console, or with an OperatorGroup and a Subscription to the `aibom-operator` package in the `community-operators` catalog. `AllNamespaces` is the only install mode supported; it enables no namespaces by itself (see the note below). To manage it and the namespace opt-ins from Git, see [Installing with Argo CD](argocd.md#with-the-operator).
 
 To try a version that isn't in the catalog yet, such as a release still under review or a build from `just bundle --push`, install its bundle image with [`operator-sdk`](https://sdk.operatorframework.io/docs/installation/), which creates a temporary catalog, OperatorGroup and Subscription:
 

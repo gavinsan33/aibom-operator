@@ -49,7 +49,7 @@ The webhook always fails open (`failurePolicy: Ignore`): if the service is down 
 
 ### OpenShift
 
-Install **Project AIBOM** from **Operators → OperatorHub** in the console (all namespaces, suggested namespace `project-aibom`), then enable a namespace as one of its admins:
+Install **Project AIBOM** from **Operators → OperatorHub** in the console with the defaults (suggested namespace `project-aibom`). That enables no namespaces: each one is opted in by one of its admins:
 
 ```bash
 # 1. Enable a namespace
