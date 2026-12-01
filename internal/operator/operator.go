@@ -109,7 +109,12 @@ func (o *Operator) Run(ctx context.Context) error {
 		}
 		err := o.reconcileKey(ctx, informer.Lister(), key)
 		if err != nil {
-			log.Printf("operator: %s: %v", key, err)
+			// A conflict only means the cached copy was older than our own
+			// last write (each finalizer or status update requeues the
+			// object); the retry reads the current one.
+			if !apierrors.IsConflict(err) {
+				log.Printf("operator: %s: %v", key, err)
+			}
 			queue.AddRateLimited(key)
 		} else {
 			queue.Forget(key)
