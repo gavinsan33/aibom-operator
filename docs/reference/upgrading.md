@@ -15,7 +15,7 @@ With the Helm charts, run these in order, as a cluster-admin, for each upgrade:
     Charts from the OpenShift Helm catalog don't contain the CRDs; apply the release's `aibom-crds.yaml` instead:
 
     ```bash
-    oc apply -f https://github.com/gavinsan33/aibom-webhook-service/releases/download/v<version>/aibom-crds.yaml
+    oc apply -f https://github.com/gavinsan33/aibom-operator/releases/download/v<version>/aibom-crds.yaml
     ```
 
     This matters because the apiserver silently drops fields a CRD schema doesn't know. An AIBOM created against an old CRD loses any newer field, such as the signature fields, with no error. `spec` is immutable, so it can't be repaired afterward.
@@ -58,6 +58,10 @@ On OpenShift, `cacheImages.enabled` (default `true`) creates `ImageStream`s that
 - No change is needed in `aibom-workload-namespace`; it already creates the `system:image-puller` RoleBinding that lets workload namespaces pull from the internal registry.
 
 Set `cacheImages.enabled=false` to keep pulling the injected images from Quay.
+
+## Image name
+
+From v1.2.1 the webhook and operator image is `quay.io/project-aibom/aibom-operator`, after the repository's rename. Earlier releases used `quay.io/project-aibom/aibom-webhook-service`. The charts and the OLM bundle point at the right one for their version, so this only matters if you override `image.webhook.repository` or mirror the images for a disconnected cluster: switch the mirror to the new name when you upgrade.
 
 ## Versions
 

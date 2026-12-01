@@ -9,7 +9,7 @@ and rollback-able instead of always overwriting one mutable "latest" tag in plac
 {{- fail "build.enabled=true needs OpenShift BuildConfigs; use prebuilt images on other clusters" }}
 {{- end }}
 {{- range list
-  (dict "name" "aibom-webhook-service" "dockerfile" "Dockerfile" "tag" "webhookTag")
+  (dict "name" "aibom-operator" "dockerfile" "Dockerfile" "tag" "webhookTag")
   (dict "name" "aibom-postprocess" "dockerfile" "postprocess/Dockerfile" "tag" "postprocessTag")
   (dict "name" "aibom-discovery" "dockerfile" "discovery/Dockerfile" "tag" "discoveryTag") }}
 ---

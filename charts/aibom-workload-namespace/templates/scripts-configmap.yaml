@@ -11,7 +11,7 @@ metadata:
   name: aibom-scripts
   namespace: {{ .Release.Namespace }}
   labels:
-    app.kubernetes.io/managed-by: aibom-webhook-service
+    app.kubernetes.io/managed-by: aibom-operator
 data:
   generate_snapshot.py: |
     {{- (.Values.scripts.generateSnapshot | default (.Files.Get "files/generate_snapshot.py")) | nindent 4 }}

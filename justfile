@@ -69,7 +69,7 @@ docker-build *args:
     set -euo pipefail
     repo="{{ default_repo }}"
     no_latest=false
-    img="aibom-webhook-service:latest"
+    img="aibom-operator:latest"
     for arg in {{ args }}; do
         case "$arg" in
             --img=*) img="${arg#--img=}" ;;
@@ -81,7 +81,7 @@ docker-build *args:
     if [[ "$no_latest" = true ]]; then
         sha="$(git rev-parse --short HEAD)"
         git diff --quiet HEAD || sha="${sha}-dirty"
-        img="aibom-webhook-service:${sha}"
+        img="aibom-operator:${sha}"
     fi
     docker build -t "$repo/$img" .
 
@@ -91,7 +91,7 @@ docker-push *args:
     set -euo pipefail
     repo="{{ default_repo }}"
     no_latest=false
-    img="aibom-webhook-service:latest"
+    img="aibom-operator:latest"
     for arg in {{ args }}; do
         case "$arg" in
             --img=*) img="${arg#--img=}" ;;
@@ -103,7 +103,7 @@ docker-push *args:
     if [[ "$no_latest" = true ]]; then
         sha="$(git rev-parse --short HEAD)"
         git diff --quiet HEAD || sha="${sha}-dirty"
-        img="aibom-webhook-service:${sha}"
+        img="aibom-operator:${sha}"
     fi
     docker push "$repo/$img"
 
@@ -250,7 +250,7 @@ deploy-buildconfig *args: _check-auth
         "${kube_as_user_args[@]}" \
         "${values_args[@]}" \
         --set build.enabled=true \
-        --set image.webhook.repository="image-registry.openshift-image-registry.svc:5000/{{ webhook_namespace }}/aibom-webhook-service" \
+        --set image.webhook.repository="image-registry.openshift-image-registry.svc:5000/{{ webhook_namespace }}/aibom-operator" \
         --set image.postprocess.repository="image-registry.openshift-image-registry.svc:5000/{{ webhook_namespace }}/aibom-postprocess" \
         --set image.discovery.repository="image-registry.openshift-image-registry.svc:5000/{{ webhook_namespace }}/aibom-discovery" \
         --set-string image.webhook.tag="$version" --set-string image.postprocess.tag="$version" \
@@ -260,7 +260,7 @@ deploy-buildconfig *args: _check-auth
         # moment they were just created above — starting another would just double build
         # time. Wait on that auto-triggered build (always numbered -1) instead.
         echo "first install: waiting on the auto-triggered initial builds instead of starting redundant ones"
-        for bc in aibom-webhook-service aibom-postprocess aibom-discovery; do
+        for bc in aibom-operator aibom-postprocess aibom-discovery; do
             for i in $(seq 1 30); do
                 oc -n {{ webhook_namespace }} get "build/${bc}-1" >/dev/null 2>&1 && break
                 sleep 1
@@ -271,7 +271,7 @@ deploy-buildconfig *args: _check-auth
         # latest is intentionally mutable — always rebuild it. Any other version is an
         # immutable per-commit tag: if it's already been built (and not since pruned),
         # rebuilding would just reproduce the same content, so skip it.
-        for bc in aibom-webhook-service aibom-postprocess aibom-discovery; do
+        for bc in aibom-operator aibom-postprocess aibom-discovery; do
             if [ "$version" != "latest" ] && oc -n {{ webhook_namespace }} get istag "${bc}:${version}" >/dev/null 2>&1; then
                 echo "${bc}:${version} already built — skipping rebuild"
             else
@@ -322,7 +322,7 @@ undeploy *args: _check-auth
 # caller already has push access, with no cluster-side permission needed.
 #
 # repo is the quay.io org/user to push under, e.g. quay.io/<your-org> — the
-# two image names (aibom-webhook-service, aibom-postprocess) are appended
+# two image names (aibom-operator, aibom-postprocess) are appended
 # automatically. Requires the caller already logged in (`docker login quay.io`
 # / `podman login quay.io`) with push access to that repo.
 #
@@ -354,7 +354,7 @@ deploy-local *args: _check-auth
         version="$(git rev-parse --short HEAD)"
         git diff --quiet HEAD || version="${version}-dirty"
     fi
-    webhook_ref="${repo}/aibom-webhook-service:${version}"
+    webhook_ref="${repo}/aibom-operator:${version}"
     postprocess_ref="${repo}/aibom-postprocess:${version}"
     "$engine" build -t "$webhook_ref" .
     "$engine" build -t "$postprocess_ref" -f postprocess/Dockerfile .
@@ -374,7 +374,7 @@ deploy-local *args: _check-auth
         "${kube_as_user_args[@]}" \
         "${values_args[@]}" \
         --set build.enabled=false \
-        --set image.webhook.repository="${repo}/aibom-webhook-service" \
+        --set image.webhook.repository="${repo}/aibom-operator" \
         --set image.postprocess.repository="${repo}/aibom-postprocess" \
         --set-string image.webhook.tag="$version" --set-string image.postprocess.tag="$version"
     {{ kubectl }} -n {{ webhook_namespace }} rollout restart deployment/aibom-webhook
@@ -423,7 +423,7 @@ deploy *args: _check-auth
         "${kube_as_user_args[@]}" \
         "${values_args[@]}" \
         --set build.enabled=false \
-        --set image.webhook.repository="${repo}/aibom-webhook-service" \
+        --set image.webhook.repository="${repo}/aibom-operator" \
         --set image.postprocess.repository="${repo}/aibom-postprocess" \
         --set-string image.webhook.tag="$version" --set-string image.postprocess.tag="$version"
     {{ kubectl }} -n {{ webhook_namespace }} rollout restart deployment/aibom-webhook
@@ -450,7 +450,7 @@ deploy *args: _check-auth
 # issues the certificate even if the mock cluster serves OpenShift APIs.
 
 kind_cluster_name := "mock-openshift"
-kind_webhook_img := "localhost/aibom-webhook-service:dev"
+kind_webhook_img := "localhost/aibom-operator:dev"
 kind_postprocess_img := "localhost/aibom-postprocess:dev"
 
 [group('kind')]
@@ -479,7 +479,7 @@ kind-deploy: kind-image
     helm upgrade --install aibom-webhook charts/aibom-webhook -n {{ webhook_namespace }} --create-namespace \
         --kube-context kind-{{ kind_cluster_name }} \
         --set build.enabled=false \
-        --set image.webhook.repository=localhost/aibom-webhook-service --set image.webhook.tag=dev \
+        --set image.webhook.repository=localhost/aibom-operator --set image.webhook.tag=dev \
         --set image.postprocess.repository=localhost/aibom-postprocess --set image.postprocess.tag=dev \
         --set image.pullPolicy=IfNotPresent \
         --set tls.provider=cert-manager \
@@ -575,7 +575,7 @@ uninstall-namespace *args: _check-auth
 # Packages both charts and pushes them as OCI artifacts to Quay, so
 # `helm upgrade --install ... oci://quay.io/<org>/aibom-webhook` and
 # `.../aibom-workload-namespace` (chart names, distinct from the
-# aibom-webhook-service/aibom-postprocess image repos) work with no checked-out
+# aibom-operator/aibom-postprocess image repos) work with no checked-out
 # copy of this repo. One-time setup: `helm registry login quay.io` with an
 # account/robot that has push access under that org, and (in the Quay UI) make
 # both chart repos public, or install accepts credentials some other way.
@@ -808,7 +808,7 @@ _chart-package-catalog dir version:
     cp "$work/aibom-webhook/crds/aibom-crd.yaml" "{{ dir }}/aibom-crds.yaml"
     rm -rf "$work/aibom-webhook/crds"
     chart="$work/aibom-webhook"
-    cmd="oc apply -f https://github.com/gavinsan33/aibom-webhook-service/releases/download/v{{ version }}/aibom-crds.yaml"
+    cmd="oc apply -f https://github.com/gavinsan33/aibom-operator/releases/download/v{{ version }}/aibom-crds.yaml"
     grep -q 'releases/download/v<version>/aibom-crds.yaml' "$chart/README.md" \
         || { echo "error: README.md has no v<version> CRD URL to fill in" >&2; exit 1; }
     sed -i 's|releases/download/v<version>/aibom-crds.yaml|releases/download/v{{ version }}/aibom-crds.yaml|g' "$chart/README.md"

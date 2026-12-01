@@ -17,9 +17,9 @@ metadata:
       ]
     capabilities: Basic Install
     categories: AI/Machine Learning, Security
-    containerImage: quay.io/project-aibom/aibom-webhook-service:latest
+    containerImage: quay.io/project-aibom/aibom-operator:latest
     description: A signed bill of materials for every AI workload run.
-    repository: https://github.com/gavinsan33/aibom-webhook-service
+    repository: https://github.com/gavinsan33/aibom-operator
     support: Project AIBOM
     operatorframework.io/suggested-namespace: project-aibom
     # Shows the "Console plugin: Enable" choice on the install page.
@@ -47,7 +47,7 @@ spec:
     - name: Documentation
       url: https://gavinsan33.github.io/project-aibom/
     - name: Source
-      url: https://github.com/gavinsan33/aibom-webhook-service
+      url: https://github.com/gavinsan33/aibom-operator
   maintainers:
     - name: Gavin Sanders
       email: gavinsan33@gmail.com
@@ -131,7 +131,7 @@ spec:
         description: An AIBOM's downsampled telemetry time series.
   relatedImages:
     - name: webhook
-      image: quay.io/project-aibom/aibom-webhook-service:latest
+      image: quay.io/project-aibom/aibom-operator:latest
     - name: postprocess
       image: quay.io/project-aibom/aibom-postprocess:latest
     - name: discovery
@@ -302,7 +302,7 @@ spec:
                     type: RuntimeDefault
                 containers:
                   - name: webhook
-                    image: quay.io/project-aibom/aibom-webhook-service:latest
+                    image: quay.io/project-aibom/aibom-operator:latest
                     securityContext:
                       allowPrivilegeEscalation: false
                       readOnlyRootFilesystem: true
@@ -375,7 +375,7 @@ spec:
                     type: RuntimeDefault
                 containers:
                   - name: operator
-                    image: quay.io/project-aibom/aibom-webhook-service:latest
+                    image: quay.io/project-aibom/aibom-operator:latest
                     args: ["--operator"]
                     securityContext:
                       allowPrivilegeEscalation: false

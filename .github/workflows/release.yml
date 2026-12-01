@@ -46,7 +46,7 @@ jobs:
 
       - name: Refuse to overwrite existing image tags
         run: |
-          for image in aibom-webhook-service aibom-postprocess aibom-discovery aibom-operator-bundle; do
+          for image in aibom-operator aibom-postprocess aibom-discovery aibom-operator-bundle; do
             if docker buildx imagetools inspect "$REGISTRY/$image:${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
               echo "$REGISTRY/$image:${{ steps.version.outputs.version }} already exists" >&2; exit 1
             fi
@@ -69,7 +69,7 @@ jobs:
           context: .
           file: Dockerfile
           push: true
-          tags: ${{ env.REGISTRY }}/aibom-webhook-service:${{ steps.version.outputs.version }}
+          tags: ${{ env.REGISTRY }}/aibom-operator:${{ steps.version.outputs.version }}
 
       - uses: docker/build-push-action@v6
         with:

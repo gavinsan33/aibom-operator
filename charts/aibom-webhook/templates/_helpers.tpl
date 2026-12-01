@@ -15,7 +15,7 @@ aibom-webhook.{{ include "aibom-webhook.namespace" . }}.svc
 {{- end -}}
 
 {{- define "aibom-webhook.labels" -}}
-app.kubernetes.io/name: aibom-webhook-service
+app.kubernetes.io/name: aibom-operator
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 
@@ -116,8 +116,8 @@ builds and the unpackaged chart (0.0.0) have no release, so they point at main.
 */}}
 {{- define "aibom-webhook.crdsURL" -}}
 {{- if and (regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+$" .Chart.Version) (ne .Chart.Version "0.0.0") -}}
-https://github.com/gavinsan33/aibom-webhook-service/releases/download/v{{ .Chart.Version }}/aibom-crds.yaml
+https://github.com/gavinsan33/aibom-operator/releases/download/v{{ .Chart.Version }}/aibom-crds.yaml
 {{- else -}}
-https://raw.githubusercontent.com/gavinsan33/aibom-webhook-service/main/charts/aibom-webhook/crds/aibom-crd.yaml
+https://raw.githubusercontent.com/gavinsan33/aibom-operator/main/charts/aibom-webhook/crds/aibom-crd.yaml
 {{- end -}}
 {{- end -}}
