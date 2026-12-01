@@ -63,7 +63,10 @@ spec:
 
     ## Opting a namespace in
 
-    A namespace admin creates an `AIBOMWorkloadNamespace` named `default` in
+    Installing the operator enables no namespaces. It installs in All
+    namespaces mode, which is the set of namespaces it watches, not the set it
+    instruments: a namespace is enabled only when an admin of that namespace
+    creates an `AIBOMWorkloadNamespace` named `default` in
     the namespace:
 
     ```yaml

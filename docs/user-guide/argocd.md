@@ -22,7 +22,7 @@ kind: OperatorGroup
 metadata:
   name: aibom-operator
   namespace: project-aibom
-spec: {}
+spec: {}   # All namespaces mode: watches every namespace, enables none
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription

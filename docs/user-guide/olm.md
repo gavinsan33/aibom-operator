@@ -44,6 +44,9 @@ Check that both Deployments are running:
 oc get csv,deployments -n project-aibom
 ```
 
+!!! note "Installing enables no namespaces"
+    OLM installs the operator in **All namespaces** mode, the only one it supports. That's the set of namespaces the operator watches for `AIBOMWorkloadNamespace` objects, not the set it instruments: right after install, no namespace is enabled and no pod is touched. A namespace is enabled only once an `AIBOMWorkloadNamespace` exists in it, which takes an admin of that namespace, and disabled again when it's deleted.
+
 ## Opt a namespace in
 
 A namespace admin creates one `AIBOMWorkloadNamespace`, which must be named `default`:
