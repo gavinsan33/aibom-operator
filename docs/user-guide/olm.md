@@ -1,0 +1,129 @@
+# Installing with OLM
+
+On OpenShift, Project AIBOM can be installed as an operator through the Operator Lifecycle Manager (OLM) instead of the Helm charts. A cluster-admin installs the operator once, and after that a namespace's own admins opt it in by creating an `AIBOMWorkloadNamespace` in it, with no cluster-admin step per namespace.
+
+The operator runs the same webhook and watcher as the `aibom-webhook` chart. A second Deployment, `aibom-operator`, does what the `aibom-workload-namespace` chart does in a Helm install, for each namespace that opts in.
+
+!!! note
+    The operator isn't listed in OperatorHub yet. Until it is, install it from its bundle image as described below. The OLM install needs OpenShift, since it relies on the service-ca operator for the webhook's certificate.
+
+## Install the operator
+
+As a cluster-admin, install the bundle for a release into `project-aibom` with [`operator-sdk`](https://sdk.operatorframework.io/docs/installation/), which creates the catalog, OperatorGroup and Subscription for you:
+
+```bash
+oc create namespace project-aibom
+operator-sdk run bundle quay.io/project-aibom/aibom-operator-bundle:<version> -n project-aibom
+```
+
+Once the operator is in a catalog on your cluster, a Subscription installs it like any other operator, which also makes it easy to manage from Git (with Argo CD, for example):
+
+```yaml
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: aibom-operator
+  namespace: project-aibom
+spec: {}        # AllNamespaces, the only install mode supported
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: aibom-operator
+  namespace: project-aibom
+spec:
+  name: aibom-operator
+  channel: alpha
+  source: <catalog source>
+  sourceNamespace: openshift-marketplace
+```
+
+Check that both Deployments are running:
+
+```bash
+oc get csv,deployments -n project-aibom
+```
+
+## Opt a namespace in
+
+A namespace admin creates one `AIBOMWorkloadNamespace`, which must be named `default`:
+
+```yaml
+apiVersion: aibom.io/v1alpha1
+kind: AIBOMWorkloadNamespace
+metadata:
+  name: default
+  namespace: team-a
+spec:
+  vllmMetrics: true   # the default; set false on a cluster without the Prometheus Operator
+```
+
+The operator then creates the `aibom-scripts` ConfigMap, the RoleBindings for the webhook, the postprocess Job and the namespace's pods, and the serving-engine PodMonitor, and labels the namespace `aibom.io/enabled=true` once the rest is in place. Check it with:
+
+```bash
+oc get aibomns -n team-a
+```
+
+`READY` is `True` once the namespace is enabled. If the PodMonitor API isn't installed, the namespace is still enabled and the condition's message says that serving-engine metrics aren't scraped (`oc get aibomns -n team-a -o wide`).
+
+The signing keys aren't created up front: the webhook creates any missing key when it admits the namespace's first instrumented pod, and never replaces one after that. See [Signing Keys](../reference/signing.md).
+
+Only namespace admins can create an `AIBOMWorkloadNamespace` (the operator aggregates that permission into the `admin` role, not `edit`), since opting in grants the webhook and the namespace's ServiceAccounts write access there. Anyone with `view` can see it.
+
+### Opting out
+
+Delete the `AIBOMWorkloadNamespace`. The operator removes the `aibom.io/enabled` label (unless someone else also set it, in which case it stays), releases the webhook's finalizers from the namespace's Jobs and pods so none are left `Terminating`, and the objects it created are garbage-collected. Existing AIBOMs stay.
+
+## Configuration
+
+An OLM install has no Helm values. The settings the webhook chart exposes as values are environment variables instead, named `AIBOM_` plus the webhook's flag name in upper case with underscores, set in the Subscription's `spec.config.env`:
+
+```yaml
+spec:
+  config:
+    env:
+      - name: AIBOM_PROMETHEUS_URL
+        value: https://thanos-querier.openshift-monitoring.svc:9091
+      - name: AIBOM_REGISTRY_LABEL_LOOKUP
+        value: "false"
+```
+
+| Helm value | Environment variable |
+|---|---|
+| `prometheus.url` | `AIBOM_PROMETHEUS_URL` |
+| `gitProvenance.registryLookup` | `AIBOM_REGISTRY_LABEL_LOOKUP` |
+| `webhook.trustedJobControllerIdentity` | `AIBOM_TRUSTED_JOB_CONTROLLER_IDENTITY` |
+| `watcher.enabled` | `AIBOM_ENABLE_WATCHER` |
+| `image.postprocess.*` | `AIBOM_POSTPROCESS_IMAGE` |
+| `image.discovery.*` | `AIBOM_DISCOVERY_IMAGE` and `AIBOM_DATASET_SIDECAR_IMAGE` |
+| `debug.keepPostprocessJobs` | `AIBOM_DEBUG_KEEP_POSTPROCESS_JOBS` |
+| `debug.telemetryAllPods` | `AIBOM_DEBUG_TELEMETRY_ALL_PODS` |
+
+OLM applies the variables to both Deployments; the operator ignores the webhook's. Some chart values have no equivalent, because the OLM install fixes them:
+
+- `tls.provider` is always the service-ca operator.
+- `webhook.failurePolicy`, `reinvocationPolicy` and `namespaceSelectorLabel` keep the chart's defaults (`Ignore`, `Never`, `aibom.io/enabled=true`).
+- `networkPolicy.enabled` and `monitoringAccess.enabled` are always on.
+- `cacheImages` and `build` aren't available: nodes pull the injected images from Quay, or from a mirror if you set the image variables above.
+
+## Moving from the Helm charts
+
+Uninstall the Helm releases first, every namespace's `aibom-workload-namespace` release and then `aibom-webhook`, and then install the operator. The two installs create objects with the same names, and the RoleBindings the operator creates point at ClusterRoles rather than the chart's Roles, which an existing RoleBinding can't be changed to. The AIBOM CRDs and existing AIBOMs are left in place by `helm uninstall` and kept by the operator.
+
+## Uninstalling
+
+Opt every namespace out first, while the operator is still running, so it can release finalizers:
+
+```bash
+oc delete aibomworkloadnamespaces --all -A
+```
+
+Then uninstall the operator from the console, or delete its Subscription and CSV. OLM doesn't remove what the operator itself created, so delete those by hand:
+
+```bash
+oc delete mutatingwebhookconfiguration aibom-webhook
+oc delete clusterrolebinding aibom-postprocess-monitoring-view
+oc delete networkpolicy aibom-webhook-admission -n project-aibom
+```
+
+As with Helm, the CRDs and existing AIBOMs are left in place.

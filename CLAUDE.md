@@ -7,6 +7,7 @@ Read `README.md` for the high-level picture. The rationale and edge-case behavio
 - `cmd/webhook`, `internal/webhook` (mutator, admission guards), `internal/watcher` (Job/pod watcher, postprocess Job creation), `internal/aibomdata` (names and GPU-resource rules shared by both).
 - `scripts/aibom-scripts/`: `generate_snapshot.py` (discovery init container), `runtime_detector.py` (installed as `sitecustomize` in the user's container), `dataset_sidecar.py`, `k8s_api.py`.
 - `postprocess/postprocess.py`: compiles, signs and creates the `AIBOM` CR.
+- `internal/operator`: the OLM install's controller (`--operator`), which registers the webhook and turns each `AIBOMWorkloadNamespace` into what the namespace chart creates. `bundle/`: the OLM bundle (CSV, CRDs, ClusterRoles); `just bundle` stamps and builds it.
 - `charts/aibom-webhook`, `charts/aibom-workload-namespace`; `docs/` is the published docs site (`mkdocs.yml`).
 
 ## Testing
@@ -20,6 +21,7 @@ Read `README.md` for the high-level picture. The rationale and edge-case behavio
 - **Hooks never import.** `runtime_detector.py` hooks only read `sys.modules`; forcing an import from a hook breaks half-initialized packages (see Pod Matching and Injection, "Hooks never import").
 - **Names computed on both sides:** `k8s_api.py`'s `_postprocess_job_name` and Go's `truncatedTriggerBase` must produce identical strings (pinned by `TestTruncatedNamesCarryHashOfFullName` and `test_resolve_data_configmap_name_truncates_long_pod_names`).
 - **RBAC:** the per-job Role must stay within the workload-namespace chart's `aibom-webhook` Role (`TestWorkloadNamespaceRoleCoversPerJobRole`). The webhook's ClusterRole is read-only; writes come from per-namespace Roles.
+- **Two installs, one set of objects:** the namespace chart's Roles are copied as ClusterRoles into `bundle/manifests/`, and the chart's CRDs as one file each (`TestBundleClusterRolesMatchChart`, `TestBundleCRDsMatchChart`). The webhook chart's Deployment, MutatingWebhookConfiguration and cluster RBAC are mirrored by hand in the CSV and `internal/operator/bootstrap.go`; change them together.
 - **Signing:** `spec` is CEL-immutable, so the signature is computed before create. Anything in `spec.data` must be JCS-canonicalizable: finite numbers, ints within 2^53 (use strings past that), or the AIBOM silently loses its signature.
 - **Never trust workload-supplied metadata** for decisions: `aibom.io/instrumented` is stripped from non-qualifying pods, `aibom.io/postprocess-for` is checked against `request.userInfo`.
 - **Changing `spec.data`'s shape** means bumping `_metadata.aibom_version` in `compile_aibom` (the record format version: minor for added fields, major for renamed, removed, or retyped ones), and updating `docs/reference/schema.md`, `docs/CAPABILITIES.md`, `docs/reference/cyclonedx-mapping.md`, and the readers in `oc-aibomrun` (`internal/aibom/types.go`, `cyclonedx.go`, `describe`) and `aibom-console-plugin` (`src/types/aibom.ts`). Readers must keep accepting older records' shapes (string-typed environment values, missing fields).
@@ -45,4 +47,5 @@ Read `README.md` for the high-level picture. The rationale and edge-case behavio
 - **Determinism (#175)**, **DataLoader Sampling (#177)**, **Optimizer and Scheduler (#176)**, **Numerical Precision (#186)**, **Distributed Topology (#178)**, **Software Versions (#187)**: what each runtime hook records and why.
 - **Experiment Intent Detection**, **Dataset Declaration and Reconciliation**, **Git Provenance Detection** (tiers, registry label lookup, credential redaction #102).
 - **Prometheus Telemetry**, **Telemetry Retries**, **Segmented Performance Stats**, **Telemetry Time Series** (`AIBOMTelemetry` CR, size cap), **Inference Performance Telemetry** (per-engine metric names, PodMonitor ports).
+- **OLM Operator**: why two identities, `bind` instead of `escalate`, what the bundle can't carry, opt-in/opt-out, env-var configuration.
 - **Non-OpenShift Clusters** and **Deploy Versioning (`--version`)**.

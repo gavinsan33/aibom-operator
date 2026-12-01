@@ -5,6 +5,8 @@ Both charts can be managed by Argo CD, including OpenShift GitOps, instead of `h
 - **`platform`**, on both charts. `auto` detects OpenShift from the cluster's API versions, which Argo CD passes to the render, but setting `openshift` or `kubernetes` keeps the result independent of how Argo CD is configured.
 - **`signing.createKeys: false`**, on the namespace chart. The chart reuses existing signing keys by reading them from the cluster, so under Argo CD every sync would replace them, and data from pods running at that moment would fail verification. With it off, the webhook creates any missing key when it admits the namespace's first instrumented pod, and never changes it after that. See [Signing Keys](../reference/signing.md).
 
+On OpenShift, [installing with OLM](olm.md) avoids most of this page: Argo CD syncs a Subscription and one `AIBOMWorkloadNamespace` per namespace, and the operator does the rest, with no `lookup` or `post-delete` hook to work around.
+
 Nothing secret goes into Git: the webhook generates the HMAC keys, and the watcher generates the compiled-AIBOM key.
 
 ## Permissions

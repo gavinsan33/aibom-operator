@@ -79,11 +79,14 @@ oc get aibomrun -n <namespace>
 oc get aibomrun <name> -n <namespace> -o yaml
 ```
 
+On OpenShift you can install an operator through OLM instead, after which namespace admins opt their own namespaces in with an `AIBOMWorkloadNamespace`, with no cluster-admin step per namespace. See [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/).
+
 Without a published chart, `just deploy`, `just deploy-buildconfig`, and `just setup-namespace` do the same from a checkout; see [Development](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/development/).
 
 ## Documentation
 
 - [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/): install, enable a namespace, verify, uninstall
+- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/): the operator, and opting namespaces in without a cluster-admin
 - [Annotations](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/annotations/): optional `aibom.io/*` experiment metadata
 - [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/troubleshooting/)
 - [Detected Fields](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/CAPABILITIES/): every field the pipeline can populate, and how
