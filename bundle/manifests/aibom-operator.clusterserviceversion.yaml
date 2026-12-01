@@ -65,6 +65,9 @@ spec:
     workload manifests, and stores it as a signed `AIBOM` object in the
     workload's namespace.
 
+    Documentation, including what each field records and how the signatures
+    work: https://gavinsan33.github.io/project-aibom/
+
     ## Opting a namespace in
 
     Installing the operator enables no namespaces. It installs in All
@@ -99,6 +102,15 @@ spec:
     webhook flag, such as `AIBOM_PROMETHEUS_URL`, `AIBOM_REGISTRY_LABEL_LOOKUP`
     or `AIBOM_TRUSTED_JOB_CONTROLLER_IDENTITY`. See the documentation's OLM
     install page.
+
+    ## Prerequisites
+
+    - OpenShift 4.17 or later (4.22 or later for the console plugin).
+    - Pull access to `quay.io/project-aibom`, or mirrors of its images, for
+      the instrumented pods' init container and sidecar.
+    - For performance telemetry, which is optional: user-workload monitoring
+      enabled (`enableUserWorkload: true` in `cluster-monitoring-config`),
+      and for GPU metrics the NVIDIA GPU Operator with dcgm-exporter.
   installModes:
     - type: OwnNamespace
       supported: false
@@ -136,9 +148,9 @@ spec:
       image: quay.io/project-aibom/aibom-postprocess:latest
     - name: discovery
       image: quay.io/project-aibom/aibom-discovery:latest
-    # ponytail: the console plugin is versioned in its own repo, so its tag
-    # is pinned here (not :latest, which `just bundle` restamps with this
-    # bundle's version). Bump it with each plugin release.
+    # The console plugin is versioned in its own repo, so its tag is pinned
+    # here (not :latest, which `just bundle` restamps with this bundle's
+    # version). Bump it with each plugin release.
     - name: console-plugin
       image: quay.io/project-aibom/aibom-console-plugin:2.6.6
   install:
