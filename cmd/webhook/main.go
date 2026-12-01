@@ -17,6 +17,7 @@ import (
 	"github.com/gavinsan33/aibom-webhook-service/internal/config"
 	"github.com/gavinsan33/aibom-webhook-service/internal/watcher"
 	"github.com/gavinsan33/aibom-webhook-service/internal/webhook"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -147,7 +148,7 @@ func runStripFinalizers() int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
-	jobs, pods, err := watcher.StripAllFinalizers(ctx, clientset)
+	jobs, pods, err := watcher.StripFinalizers(ctx, clientset, metav1.NamespaceAll)
 	log.Printf("removed finalizers from %d job(s) and %d pod(s)", jobs, pods)
 	if err != nil {
 		log.Printf("finalizer cleanup incomplete: %v", err)

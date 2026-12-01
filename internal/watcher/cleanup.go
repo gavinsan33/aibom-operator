@@ -15,22 +15,23 @@ import (
 
 const cleanupPageSize = 500
 
-// StripAllFinalizers removes this project's finalizers (finalizerName on
-// Jobs, podFinalizerName on Pods) from every object in the cluster. It runs
-// from the chart's post-delete hook: once the watcher is gone nothing is left
-// to release them, and without this every Job and predictor Pod that still
-// carries one stays Terminating forever (#104). It deliberately lists
-// cluster-wide with no namespace or label filter, since the point is to
-// catch objects the watcher would no longer look at.
+// StripFinalizers removes this project's finalizers (finalizerName on Jobs,
+// podFinalizerName on Pods) from every object in namespace, or in the whole
+// cluster for metav1.NamespaceAll. The chart's post-delete hook runs it
+// cluster-wide: once the watcher is gone nothing is left to release them, and
+// without this every Job and predictor Pod that still carries one stays
+// Terminating forever (#104). The operator runs it for one namespace when
+// that namespace opts out. There's deliberately no label filter, since the
+// point is to catch objects the watcher would no longer look at.
 //
 // A failure on one object is logged and does not stop the rest; the returned
 // error summarizes how many could not be cleaned up.
-func StripAllFinalizers(ctx context.Context, c kubernetes.Interface) (jobs, pods int, err error) {
+func StripFinalizers(ctx context.Context, c kubernetes.Interface, namespace string) (jobs, pods int, err error) {
 	failures := 0
 
 	jobCont := ""
 	for {
-		list, lerr := c.BatchV1().Jobs(metav1.NamespaceAll).List(ctx, metav1.ListOptions{Limit: cleanupPageSize, Continue: jobCont})
+		list, lerr := c.BatchV1().Jobs(namespace).List(ctx, metav1.ListOptions{Limit: cleanupPageSize, Continue: jobCont})
 		if lerr != nil {
 			return jobs, pods, fmt.Errorf("list jobs: %w", lerr)
 		}
@@ -60,7 +61,7 @@ func StripAllFinalizers(ctx context.Context, c kubernetes.Interface) (jobs, pods
 
 	podCont := ""
 	for {
-		list, lerr := c.CoreV1().Pods(metav1.NamespaceAll).List(ctx, metav1.ListOptions{Limit: cleanupPageSize, Continue: podCont})
+		list, lerr := c.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{Limit: cleanupPageSize, Continue: podCont})
 		if lerr != nil {
 			return jobs, pods, fmt.Errorf("list pods: %w", lerr)
 		}
