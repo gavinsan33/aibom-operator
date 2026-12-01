@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gavinsan33/aibom-webhook-service/internal/aibomdata"
+	"github.com/gavinsan33/aibom-operator/internal/aibomdata"
 	jsonpatch "gopkg.in/evanphx/json-patch.v4"
 	admissionv1 "k8s.io/api/admission/v1"
 	authenticationv1 "k8s.io/api/authentication/v1"

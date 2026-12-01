@@ -18,7 +18,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - image: aibom-webhook-service
+          - image: aibom-operator
             file: Dockerfile
           - image: aibom-postprocess
             file: postprocess/Dockerfile

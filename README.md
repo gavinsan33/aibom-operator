@@ -2,16 +2,16 @@
   <img src=".github/logo.svg" alt="" width="128">
 </p>
 
-<h1 align="center">AIBOM Webhook Service</h1>
+<h1 align="center">AIBOM Operator</h1>
 
 <p align="center"><strong>Automatic, signed AIBOMs for AI workloads on Kubernetes and OpenShift</strong></p>
 
 <p align="center">
-  <a href="https://gavinsan33.github.io/project-aibom/aibom-webhook-service/"><img src="https://img.shields.io/badge/docs-Project%20AIBOM-00897b?logo=materialformkdocs&logoColor=white" alt="Documentation"></a>
-  <a href="https://github.com/gavinsan33/aibom-webhook-service/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/gavinsan33/aibom-webhook-service/test.yml?branch=main&label=tests" alt="Tests"></a>
-  <a href="https://github.com/gavinsan33/aibom-webhook-service/tags"><img src="https://img.shields.io/github/v/tag/gavinsan33/aibom-webhook-service?sort=semver&label=version" alt="Version"></a>
-  <a href="https://gavinsan33.github.io/project-aibom/aibom-webhook-service/"><img src="https://img.shields.io/badge/Kubernetes-1.30%2B-3f51b5?logo=kubernetes&logoColor=white" alt="Kubernetes 1.30+"></a>
-  <a href="https://github.com/gavinsan33/aibom-webhook-service/blob/main/LICENSE"><img src="https://img.shields.io/github/license/gavinsan33/aibom-webhook-service" alt="License"></a>
+  <a href="https://gavinsan33.github.io/project-aibom/aibom-operator/"><img src="https://img.shields.io/badge/docs-Project%20AIBOM-00897b?logo=materialformkdocs&logoColor=white" alt="Documentation"></a>
+  <a href="https://github.com/gavinsan33/aibom-operator/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/gavinsan33/aibom-operator/test.yml?branch=main&label=tests" alt="Tests"></a>
+  <a href="https://github.com/gavinsan33/aibom-operator/tags"><img src="https://img.shields.io/github/v/tag/gavinsan33/aibom-operator?sort=semver&label=version" alt="Version"></a>
+  <a href="https://gavinsan33.github.io/project-aibom/aibom-operator/"><img src="https://img.shields.io/badge/Kubernetes-1.30%2B-3f51b5?logo=kubernetes&logoColor=white" alt="Kubernetes 1.30+"></a>
+  <a href="https://github.com/gavinsan33/aibom-operator/blob/main/LICENSE"><img src="https://img.shields.io/github/license/gavinsan33/aibom-operator" alt="License"></a>
 </p>
 
 A Kubernetes mutating admission webhook that automatically instruments AI workloads with AIBOM (AI Bill of Materials) metadata collection. When a pod is created in an opted-in namespace, the webhook injects hardware discovery, dataset detection, and tracking labels. No changes to the user's manifests are required.
@@ -21,7 +21,7 @@ When the workload finishes, a postprocess Job compiles everything (hardware, dat
 - [`oc-aibomrun`](https://github.com/gavinsan33/oc-aibomrun): a `kubectl`/`oc` plugin (`oc aibomrun list|describe|diff|compare|graph|export`). It also verifies the AIBOM's signature.
 - [`aibom-console-plugin`](https://github.com/gavinsan33/aibom-console-plugin): an OpenShift web console plugin with list, detail, and compare views and telemetry charts.
 
-**Full documentation lives on the [docs site](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/).** This README only covers what the project does and how to install it.
+**Full documentation lives on the [docs site](https://gavinsan33.github.io/project-aibom/aibom-operator/).** This README only covers what the project does and how to install it.
 
 ## How It Works
 
@@ -31,11 +31,11 @@ When the workload finishes, a postprocess Job compiles everything (hardware, dat
 4. The API server calls the webhook, which injects an `aibom-discovery` init container (hardware snapshot), dataset detection hooks, a dataset-signing sidecar, and an `aibom.io/instrumented: "true"` label. The user's YAML is untouched
 5. When the Job completes (or the pod is deleted, for long-running pods like KServe predictors), the watcher creates a postprocess Job that compiles and creates the `AIBOM`
 
-The webhook always fails open (`failurePolicy: Ignore`): if the service is down or unreachable, pods are created normally, without an AIBOM. See [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/troubleshooting/).
+The webhook always fails open (`failurePolicy: Ignore`): if the service is down or unreachable, pods are created normally, without an AIBOM. See [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/troubleshooting/).
 
 ## Prerequisites
 
-- OpenShift 4.17+, or Kubernetes 1.30+ with [cert-manager](https://cert-manager.io/) installed. Off OpenShift, see [Kubernetes without OpenShift](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/#kubernetes-without-openshift).
+- OpenShift 4.17+, or Kubernetes 1.30+ with [cert-manager](https://cert-manager.io/) installed. Off OpenShift, see [Kubernetes without OpenShift](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/getting-started/#kubernetes-without-openshift).
 - `helm` 3.x
 - Cluster-admin (the charts install cluster-scoped RBAC)
 - To build from source: Go 1.26+ and [`just`](https://github.com/casey/just) (`make install-just`)
@@ -79,17 +79,17 @@ oc get aibomrun -n <namespace>
 oc get aibomrun <name> -n <namespace> -o yaml
 ```
 
-On OpenShift you can install an operator through OLM instead, after which namespace admins opt their own namespaces in with an `AIBOMWorkloadNamespace`, with no cluster-admin step per namespace. See [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/).
+On OpenShift you can install an operator through OLM instead, after which namespace admins opt their own namespaces in with an `AIBOMWorkloadNamespace`, with no cluster-admin step per namespace. See [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/olm/).
 
-Without a published chart, `just deploy`, `just deploy-buildconfig`, and `just setup-namespace` do the same from a checkout; see [Development](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/development/).
+Without a published chart, `just deploy`, `just deploy-buildconfig`, and `just setup-namespace` do the same from a checkout; see [Development](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/development/).
 
 ## Documentation
 
-- [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/): install, enable a namespace, verify, uninstall
-- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/): the operator, and opting namespaces in without a cluster-admin
-- [Annotations](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/annotations/): optional `aibom.io/*` experiment metadata
-- [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/troubleshooting/)
-- [Detected Fields](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/CAPABILITIES/): every field the pipeline can populate, and how
-- [AIBOM Schema](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/schema/): how AIBOMs are stored
-- [Configuration](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/configuration/): webhook flags and chart values
-- [Development](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/reference/development/): building, `just` recipes, publishing, repo layout
+- [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/getting-started/): install, enable a namespace, verify, uninstall
+- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/olm/): the operator, and opting namespaces in without a cluster-admin
+- [Annotations](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/annotations/): optional `aibom.io/*` experiment metadata
+- [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/troubleshooting/)
+- [Detected Fields](https://gavinsan33.github.io/project-aibom/aibom-operator/CAPABILITIES/): every field the pipeline can populate, and how
+- [AIBOM Schema](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/schema/): how AIBOMs are stored
+- [Configuration](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/configuration/): webhook flags and chart values
+- [Development](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/development/): building, `just` recipes, publishing, repo layout

@@ -1,7 +1,7 @@
 package webhook
 
 import (
-	"github.com/gavinsan33/aibom-webhook-service/internal/aibomdata"
+	"github.com/gavinsan33/aibom-operator/internal/aibomdata"
 	batchv1 "k8s.io/api/batch/v1"
 )
 

@@ -16,7 +16,7 @@ platform: auto
 
 image:
   webhook:
-    repository: quay.io/project-aibom/aibom-webhook-service
+    repository: quay.io/project-aibom/aibom-operator
     # Empty means the chart's appVersion: the release's own tag in a published
     # chart, "latest" from a checkout.
     tag: ""
@@ -89,7 +89,7 @@ networkPolicy:
 # Quay-built images — e.g. no egress to quay.io, or no external registry account.
 build:
   enabled: false
-  gitRepo: https://github.com/gavinsan33/aibom-webhook-service.git
+  gitRepo: https://github.com/gavinsan33/aibom-operator.git
   gitRef: main
 
 # Cache the injected images (discovery init container + dataset sidecar, and the

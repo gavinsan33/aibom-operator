@@ -1,4 +1,4 @@
-module github.com/gavinsan33/aibom-webhook-service
+module github.com/gavinsan33/aibom-operator
 
 go 1.26.5
 

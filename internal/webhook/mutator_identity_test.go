@@ -6,7 +6,7 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	"testing"
 
-	"github.com/gavinsan33/aibom-webhook-service/internal/aibomdata"
+	"github.com/gavinsan33/aibom-operator/internal/aibomdata"
 )
 
 func newTestMutatorWithClientset() (*Mutator, *fake.Clientset) {

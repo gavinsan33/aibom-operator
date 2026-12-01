@@ -59,7 +59,7 @@ Both charts are submitted to the OpenShift Helm catalog as community charts, so 
 **Prerequisite: install the AIBOM CRDs.** The catalog doesn't accept CRDs, so its copy of the webhook chart leaves them out. Apply them first, as a cluster-admin, for the version you're installing:
 
 ```bash
-oc apply -f https://github.com/gavinsan33/aibom-webhook-service/releases/download/v<version>/aibom-crds.yaml --as=system:admin
+oc apply -f https://github.com/gavinsan33/aibom-operator/releases/download/v<version>/aibom-crds.yaml --as=system:admin
 ```
 
 If they're missing, the install fails and prints this command. Then, as a cluster-admin:

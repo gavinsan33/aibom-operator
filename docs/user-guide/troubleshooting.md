@@ -29,7 +29,7 @@ Set `image.discovery.repository` and `image.discovery.tag` to an image the clust
 The webhook chart from the OpenShift Helm catalog doesn't include the `AIBOM` and `AIBOMTelemetry` CRDs, and refuses to install without them. Nothing has been created at that point. Apply the CRDs for the same version as a cluster-admin, then install again:
 
 ```bash
-oc apply -f https://github.com/gavinsan33/aibom-webhook-service/releases/download/v<version>/aibom-crds.yaml
+oc apply -f https://github.com/gavinsan33/aibom-operator/releases/download/v<version>/aibom-crds.yaml
 ```
 
 The error message prints this command with the version filled in. The chart from `oci://quay.io/project-aibom/aibom-webhook` includes the CRDs and doesn't hit this.

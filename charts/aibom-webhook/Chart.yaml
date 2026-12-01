@@ -9,6 +9,6 @@ kubeVersion: ">=1.30.0-0"
 home: https://gavinsan33.github.io/project-aibom/
 icon: https://gavinsan33.github.io/project-aibom/assets/logo.svg
 sources:
-  - https://github.com/gavinsan33/aibom-webhook-service
+  - https://github.com/gavinsan33/aibom-operator
 annotations:
   charts.openshift.io/name: AIBOM Webhook
