@@ -7,8 +7,8 @@ import (
 	"io/fs"
 	"slices"
 
-	"github.com/gavinsan33/aibom-webhook-service/internal/watcher"
-	aibomscripts "github.com/gavinsan33/aibom-webhook-service/scripts/aibom-scripts"
+	"github.com/gavinsan33/aibom-operator/internal/watcher"
+	aibomscripts "github.com/gavinsan33/aibom-operator/scripts/aibom-scripts"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"

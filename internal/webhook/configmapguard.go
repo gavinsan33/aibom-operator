@@ -3,7 +3,7 @@ package webhook
 import (
 	"fmt"
 
-	"github.com/gavinsan33/aibom-webhook-service/internal/aibomdata"
+	"github.com/gavinsan33/aibom-operator/internal/aibomdata"
 	corev1 "k8s.io/api/core/v1"
 )
 

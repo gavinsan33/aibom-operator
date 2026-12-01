@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gavinsan33/aibom-webhook-service/internal/aibomdata"
+	"github.com/gavinsan33/aibom-operator/internal/aibomdata"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/client-go/kubernetes"
