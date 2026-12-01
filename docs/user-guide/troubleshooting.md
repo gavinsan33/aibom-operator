@@ -45,6 +45,7 @@ oc get aibomns -n <namespace> -o wide
 - **No `READY` value at all**: the operator hasn't processed it. Check that it's running and read its log: `oc logs deploy/aibom-operator -n project-aibom`. If the operator pod is crash-looping at startup, the log says which of the webhook configuration, NetworkPolicy or monitoring binding it couldn't create.
 - **`False` with "cannot change roleRef"**: the namespace still has the RoleBindings from an `aibom-workload-namespace` Helm release. Uninstall that release (`helm uninstall aibom-ns-<namespace> -n <namespace>`); the operator recreates them on its next retry.
 - **`True`, with a note that serving-engine metrics aren't scraped**: the cluster has no PodMonitor API, so inference performance telemetry is skipped. Everything else works; set `spec.vllmMetrics: false` to drop the note.
+- **`False` with reason `SystemNamespace`**: it's in the operator's own namespace, which can't be enabled. Create it in a namespace that runs workloads.
 - **The create is rejected with "must be named default"**: there's one per namespace, and it must be named `default`.
 
 ## "denied request" when deleting an AIBOM or opting a namespace in
