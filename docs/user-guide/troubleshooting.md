@@ -75,7 +75,7 @@ Releases from 1.0.5 on refuse to install the namespace chart into an unlabeled n
 
 A stale `aibom-scripts` ConfigMap can fail pod startup for every instrumented workload in the namespace. The dataset detector hook mounts `runtime_detector.py` from that ConfigMap, and the `aibom-discovery` and `aibom-dataset-sidecar` init containers each run a script from it.
 
-Re-run the workload-namespace install (see [Getting Started](getting-started.md)) to refresh it.
+With Helm, re-run the workload-namespace install (see [Installing with Helm](helm.md#enable-a-workload-namespace)) to refresh it. The operator keeps it current itself.
 
 ## An AIBOM has no stored time series, or `AIBOMTelemetry` objects are left over
 

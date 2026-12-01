@@ -4,38 +4,17 @@ On OpenShift, Project AIBOM can be installed as an operator through the Operator
 
 The operator runs the same webhook and watcher as the `aibom-webhook` chart. A second Deployment, `aibom-operator`, does what the `aibom-workload-namespace` chart does in a Helm install, for each namespace that opts in.
 
-!!! note
-    The operator isn't listed in OperatorHub yet. Until it is, install it from its bundle image as described below. The OLM install needs OpenShift, since it relies on the service-ca operator for the webhook's certificate.
+The OLM install needs OpenShift, since it relies on the service-ca operator for the webhook's certificate. On Kubernetes, use [the Helm charts](helm.md).
 
 ## Install the operator
 
-As a cluster-admin, install the bundle for a release into `project-aibom` with [`operator-sdk`](https://sdk.operatorframework.io/docs/installation/), which creates the catalog, OperatorGroup and Subscription for you:
+Install it from OperatorHub, as a cluster-admin, as shown in [Getting Started](getting-started.md#install-the-operator): from the console, or with an OperatorGroup and a Subscription to the `aibom-operator` package in the `community-operators` catalog. `AllNamespaces` is the only install mode supported. To manage it and the namespace opt-ins from Git, see [Installing with Argo CD](argocd.md#with-the-operator).
+
+To try a version that isn't in the catalog yet, such as a release still under review or a build from `just bundle --push`, install its bundle image with [`operator-sdk`](https://sdk.operatorframework.io/docs/installation/), which creates a temporary catalog, OperatorGroup and Subscription:
 
 ```bash
 oc create namespace project-aibom
 operator-sdk run bundle quay.io/project-aibom/aibom-operator-bundle:<version> -n project-aibom
-```
-
-Once the operator is in a catalog on your cluster, a Subscription installs it like any other operator. To manage it and the namespace opt-ins from Git, see [Installing with Argo CD](argocd.md#with-the-operator).
-
-```yaml
-apiVersion: operators.coreos.com/v1
-kind: OperatorGroup
-metadata:
-  name: aibom-operator
-  namespace: project-aibom
-spec: {}        # AllNamespaces, the only install mode supported
----
-apiVersion: operators.coreos.com/v1alpha1
-kind: Subscription
-metadata:
-  name: aibom-operator
-  namespace: project-aibom
-spec:
-  name: aibom-operator
-  channel: alpha
-  source: <catalog source>
-  sourceNamespace: openshift-marketplace
 ```
 
 Check that the three Deployments (the webhook, the operator and the console plugin) are running:
