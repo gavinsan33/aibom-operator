@@ -1,0 +1,6 @@
+# For a community-operators-prod submission, copied to
+# operators/aibom-operator/ci.yaml. Versions upgrade by semver, so the CSV needs
+# no replaces field.
+updateGraph: semver-mode
+reviewers:
+  - gavinsan33

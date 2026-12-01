@@ -17,3 +17,4 @@ charts/aibom-workload-namespace/files/
 site/
 uv.lock
 chart-verifier/
+dist/

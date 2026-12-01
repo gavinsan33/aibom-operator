@@ -1,0 +1,14 @@
+# Lets a namespace's admins opt it in and out by managing its
+# AIBOMWorkloadNamespace. Opting in grants the webhook and every
+# ServiceAccount in the namespace write access there (see the
+# aibom-workload-* ClusterRoles), so it's aggregated to admin only, not edit.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: aibom-workload-namespace-admin
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+rules:
+  - apiGroups: ["aibom.io"]
+    resources: ["aibomworkloadnamespaces"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]

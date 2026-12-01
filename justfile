@@ -642,6 +642,54 @@ chart-push *args:
         echo "pushed oci://$repo/$chart --version=$version"
     done
 
+# --- OLM ---------------------------------------------------------------------
+
+# Copies bundle/ to <out>/bundle with a version and image tags stamped into the
+# CSV, validates it, and builds the bundle image <repo>/aibom-operator-bundle.
+# Without --version it's the dev build, pointing at the :latest images CI builds
+# from main. --push pushes the image; to try it on a cluster, then run
+# `operator-sdk run bundle <repo>/aibom-operator-bundle:<tag> -n project-aibom`.
+# Needs operator-sdk and docker or podman.
+# Usage: just bundle [--version=X.Y.Z] [--repo=<repo>] [--out=<dir>] [--push]
+[group('olm')]
+bundle *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    repo="{{ default_repo }}"
+    version=""
+    out=dist
+    push=false
+    for arg in {{ args }}; do
+        case "$arg" in
+            --version=*) version="${arg#--version=}" ;;
+            --repo=*) repo="${arg#--repo=}" ;;
+            --out=*) out="${arg#--out=}" ;;
+            --push) push=true ;;
+            *) echo "error: unknown argument '$arg' (expected --version=X.Y.Z, --repo=<repo>, --out=<dir> or --push)" >&2; exit 1 ;;
+        esac
+    done
+    tag=latest
+    if [[ -n "$version" ]]; then
+        [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: --version must be X.Y.Z, got '$version'" >&2; exit 1; }
+        tag="$version"
+    fi
+    engine=docker
+    if ! docker info >/dev/null 2>&1 && command -v podman >/dev/null 2>&1; then engine=podman; fi
+    rm -rf "$out/bundle"
+    mkdir -p "$out"
+    cp -R bundle "$out/bundle"
+    csv="$out/bundle/manifests/aibom-operator.clusterserviceversion.yaml"
+    sed -e "s/0\.0\.0-dev/${version:-0.0.0-dev}/g" \
+        -e "s#quay\.io/project-aibom/\([a-z-]*\):latest#$repo/\1:$tag#g" "$csv" > "$csv.new"
+    mv "$csv.new" "$csv"
+    operator-sdk bundle validate "$out/bundle" --select-optional suite=operatorframework
+    img="$repo/aibom-operator-bundle:$tag"
+    "$engine" build -f "$out/bundle/bundle.Dockerfile" -t "$img" "$out/bundle"
+    if $push; then
+        "$engine" push "$img"
+        echo "pushed $img"
+    fi
+
 # Packages both charts as <version> into <out>, embedding
 # scripts/aibom-scripts/*.py in the namespace chart. A non-empty app_version
 # also sets appVersion.
