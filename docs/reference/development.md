@@ -66,6 +66,19 @@ To remove the deployment: `just undeploy` (runs `helm uninstall aibom-webhook`, 
 
 **Checking a release for the catalog.** `just chart-verify --version=X.Y.Z` packages both charts and runs Red Hat's chart-verifier with the community profile, writing a report per chart to `chart-verifier/`. Only `helm-lint` is mandatory for a community chart. It verifies the webhook chart without its CRDs (`aibom-webhook-X.Y.Z-catalog.tgz`), the one `catalog-submit` submits. Both charts' `images-are-certified` fails and is expected to; it's mandatory only for certified partner charts.
 
+## Publishing the operator to OperatorHub
+
+Each release also publishes the OLM bundle: `release.yml` runs `just bundle --version=X.Y.Z`, which stamps the version and image tags into a copy of `bundle/` under `dist/bundle` and validates it, before any image is pushed, then pushes it as `quay.io/project-aibom/aibom-operator-bundle:X.Y.Z` and attaches the directory to the GitHub release as `aibom-operator-bundle-X.Y.Z.tgz`. The Quay robot needs push access to that repo too. `test.yml` validates `bundle/` on every push and pull request.
+
+OpenShift's Community Operators catalog is built from [redhat-openshift-ecosystem/community-operators-prod](https://github.com/redhat-openshift-ecosystem/community-operators-prod), as a file-based catalog. To submit a release:
+
+1. In your clone of your fork of that repository, run `just olm-submit --version=X.Y.Z --into=<clone>` from this repository. It takes the bundle from the release, validates it, and writes `operators/aibom-operator/X.Y.Z/` with a `release-config.yaml` that adds it to the `alpha` channel, replacing the newest version already submitted. On the first submission it also writes `ci.yaml` and `catalog-templates/basic.yaml` from `olm/`, and the pipeline's FBC `Makefile`. It doesn't commit or push; it prints the commands. Without `--into` it writes to `dist/community-operators` for looking over, and `--from=dist/bundle` submits a local `just bundle --version=X.Y.Z` build instead.
+2. Commit with a DCO sign-off (`git commit -s`, with your real name, matching the author), push, and open a pull request with one version in it. Their pipeline lints and installs the bundle on OpenShift.
+3. The first pull request is reviewed by a maintainer. After that, a pull request from someone listed in `reviewers` in `olm/ci.yaml` merges automatically once the pipeline passes.
+4. Merging publishes the bundle; the pipeline then opens a second pull request adding it to the catalog templates, which puts it in OperatorHub once that merges and the catalogs are rebuilt.
+
+`olm/ci.yaml` maps the template to the OpenShift versions the operator supports (4.16 and later); add new versions there and in the submitted copy as they ship.
+
 ## Publishing to the OpenShift Helm catalog
 
 Both charts are submitted to [openshift-helm-charts/charts](https://github.com/openshift-helm-charts/charts) as community charts, which puts them in every OpenShift cluster's Developer Catalog. Their CI accepts only one chart per pull request, and only one file in an `OWNERS` pull request, so each step below is two pull requests, one per chart.
