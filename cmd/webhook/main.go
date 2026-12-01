@@ -43,6 +43,7 @@ func main() {
 	flag.BoolVar(&cfg.RegistryLabelLookup, "registry-label-lookup", true, "postprocess Jobs read image labels for git provenance from the image's registry (anonymously) when the cluster has no Image object for it")
 	flag.StringVar(&cfg.DatasetSidecarImage, "dataset-sidecar-image", webhook.DefaultDatasetSidecarImage, "image for the dataset-signing sidecar container")
 	stripFinalizers := flag.Bool("strip-finalizers", false, "remove this project's aibom.io/log-extraction and aibom.io/log-extraction-pod finalizers from every Job and Pod in the cluster, then exit (run by the chart's post-delete hook)")
+	consolePlugin := flag.Bool("console-plugin", true, "operator mode: register the AIBOM console plugin the OLM bundle deploys, on OpenShift versions whose console can load it (AIBOM_CONSOLE_PLUGIN=false in the Subscription turns it off)")
 	operatorMode := flag.Bool("operator", false, "run the OLM install's operator, which registers the webhook and reconciles AIBOMWorkloadNamespaces, instead of the webhook")
 	flag.Parse()
 	if err := flagsFromEnv(flag.CommandLine, os.LookupEnv); err != nil {
@@ -59,7 +60,7 @@ func main() {
 	}
 
 	if *operatorMode {
-		os.Exit(runOperator(systemNamespace))
+		os.Exit(runOperator(systemNamespace, !*consolePlugin))
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -168,13 +169,13 @@ func runStripFinalizers() int {
 }
 
 // runOperator runs until SIGTERM. Returns the process exit code.
-func runOperator(systemNamespace string) int {
+func runOperator(systemNamespace string, noConsolePlugin bool) int {
 	restConfig, err := buildRestConfig()
 	if err != nil {
 		log.Printf("cannot build Kubernetes config: %v", err)
 		return 1
 	}
-	op := &operator.Operator{SystemNamespace: systemNamespace}
+	op := &operator.Operator{SystemNamespace: systemNamespace, NoConsolePlugin: noConsolePlugin}
 	if op.Kube, err = kubernetes.NewForConfig(restConfig); err != nil {
 		log.Printf("cannot build Kubernetes clientset: %v", err)
 		return 1

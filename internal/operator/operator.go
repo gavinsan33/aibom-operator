@@ -61,6 +61,10 @@ type Operator struct {
 	Kube            kubernetes.Interface
 	Dynamic         dynamic.Interface
 	SystemNamespace string
+	// NoConsolePlugin skips registering the console plugin (--console-plugin=false).
+	NoConsolePlugin bool
+
+	consolePluginNoted bool
 }
 
 // Run sets up the cluster-wide objects, then reconciles AIBOMWorkloadNamespaces

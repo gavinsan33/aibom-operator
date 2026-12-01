@@ -85,6 +85,11 @@ spec:
     deploys. Enable the plugin on the install page, or later from the
     operator's details page.
 
+    The console plugin needs OpenShift 4.22 or later. On an older cluster
+    the operator doesn't register it, so enabling it has no effect, and it
+    posts a warning on this operator's Events tab. Set
+    `AIBOM_CONSOLE_PLUGIN=false` in the Subscription to turn the plugin off.
+
     ## Configuration
 
     Settings the Helm chart exposes as values are environment variables here,
@@ -245,15 +250,28 @@ spec:
             - apiGroups: ["networking.k8s.io"]
               resources: ["networkpolicies"]
               resourceNames: ["aibom-webhook-admission", "aibom-console-plugin-console-ingress"]
-              verbs: ["get", "patch", "update"]
-            # Registering the console plugin the bundle deploys.
+              verbs: ["get", "patch", "update", "delete"]
+            # Registering the console plugin the bundle deploys, or removing
+            # it when it's turned off or the console is too old.
             - apiGroups: ["console.openshift.io"]
               resources: ["consoleplugins"]
               verbs: ["create"]
             - apiGroups: ["console.openshift.io"]
               resources: ["consoleplugins"]
               resourceNames: ["aibom-console-plugin"]
-              verbs: ["get", "patch", "update"]
+              verbs: ["get", "patch", "update", "delete"]
+            # The OpenShift version, for whether the console can load the
+            # plugin, and the warning event on this CSV when it can't.
+            - apiGroups: ["config.openshift.io"]
+              resources: ["clusterversions"]
+              resourceNames: ["version"]
+              verbs: ["get"]
+            - apiGroups: ["operators.coreos.com"]
+              resources: ["clusterserviceversions"]
+              verbs: ["get"]
+            - apiGroups: [""]
+              resources: ["events"]
+              verbs: ["create"]
             # Releasing our finalizers when a namespace opts out.
             - apiGroups: ["batch"]
               resources: ["jobs"]

@@ -49,7 +49,11 @@ oc get csv,deployments -n project-aibom
 
 ## Enable the console plugin
 
-The operator deploys the [AIBOM console plugin](https://gavinsan33.github.io/project-aibom/aibom-console-plugin/), so there's no separate chart to install. Choose **Enable** under **Console plugin** on the install page, or later on the operator's details page (**Console plugin: Disabled** → **Enabled**). The console reloads with the AIBOM views once the plugin's pods are ready. The plugin needs OpenShift 4.22 or later, the console version its SDK targets; on an older cluster leave it disabled and use `oc aibomrun` or `oc get aiboms` instead.
+The operator deploys the [AIBOM console plugin](https://gavinsan33.github.io/project-aibom/aibom-console-plugin/), so there's no separate chart to install. Choose **Enable** under **Console plugin** on the install page, or later on the operator's details page (**Console plugin: Disabled** → **Enabled**). The console reloads with the AIBOM views once the plugin's pods are ready. 
+
+The plugin needs OpenShift 4.22 or later, the console version its SDK targets. On an older cluster the operator doesn't register it, so enabling it has no effect, and it posts a `ConsolePluginUnsupported` warning on the operator's **Events** tab saying so; use `oc aibomrun` or `oc get aiboms` instead. After a cluster upgrade to 4.22 the operator registers it on its next resync, within 10 minutes.
+
+To turn the plugin off, set `AIBOM_CONSOLE_PLUGIN=false` in the Subscription (see [Configuration](#configuration)). The operator then unregisters it. Its pods keep running, since the CSV defines the Deployment, but serve nothing the console loads.
 
 ## Opt a namespace in
 
@@ -109,6 +113,7 @@ spec:
 | `image.discovery.*` | `AIBOM_DISCOVERY_IMAGE` and `AIBOM_DATASET_SIDECAR_IMAGE` |
 | `debug.keepPostprocessJobs` | `AIBOM_DEBUG_KEEP_POSTPROCESS_JOBS` |
 | `debug.telemetryAllPods` | `AIBOM_DEBUG_TELEMETRY_ALL_PODS` |
+| Installing the `aibom-console` chart | `AIBOM_CONSOLE_PLUGIN` (`true` by default; `false` turns the plugin off) |
 
 OLM applies the variables to every Deployment; the operator and the console plugin ignore the webhook's. Some chart values have no equivalent, because the OLM install fixes them:
 
