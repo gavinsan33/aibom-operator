@@ -2,6 +2,7 @@ package operator
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 const testNS = "team-a"
@@ -265,5 +267,29 @@ func TestReadyTransitionTimeChangesOnlyWithStatus(t *testing.T) {
 	c := conditions[0].(map[string]any)
 	if c["message"] != "new" || c["lastTransitionTime"] != "2020-01-01T00:00:00Z" {
 		t.Errorf("condition = %v, want the new message and the old transition time", c)
+	}
+}
+
+func TestBootstrapRegistersConsolePlugin(t *testing.T) {
+	ctx := context.Background()
+	o := newOperator(t, newCR(map[string]any{}))
+	// The fake dynamic client can't apply an unregistered kind, so capture
+	// the apply instead.
+	var applied map[string]any
+	o.Dynamic.(*dynamicfake.FakeDynamicClient).PrependReactor("patch", "consoleplugins", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		if err := json.Unmarshal(a.(k8stesting.PatchAction).GetPatch(), &applied); err != nil {
+			t.Fatal(err)
+		}
+		return true, &unstructured.Unstructured{Object: applied}, nil
+	})
+	if err := o.bootstrap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	svc, _, _ := unstructured.NestedMap(applied, "spec", "backend", "service")
+	if svc["name"] != ConsolePluginName || svc["namespace"] != "project-aibom" || svc["port"] != float64(consolePluginPort) {
+		t.Errorf("unexpected ConsolePlugin backend: %+v", svc)
+	}
+	if _, err := o.Kube.NetworkingV1().NetworkPolicies("project-aibom").Get(ctx, ConsolePluginName+"-console-ingress", metav1.GetOptions{}); err != nil {
+		t.Error(err)
 	}
 }

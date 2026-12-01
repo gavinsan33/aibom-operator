@@ -70,7 +70,7 @@ func (o *Operator) bootstrap(ctx context.Context) error {
 	if _, err := o.Kube.RbacV1().ClusterRoleBindings().Apply(ctx, crb, opts); err != nil {
 		return fmt.Errorf("apply ClusterRoleBinding %s: %w", monitoringBinding, err)
 	}
-	return nil
+	return o.applyConsolePlugin(ctx, opts)
 }
 
 // webhookConfiguration is the chart's webhook-configuration.yaml with
