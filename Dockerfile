@@ -4,6 +4,8 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
+# The operator embeds the scripts it publishes to workload namespaces.
+COPY scripts/aibom-scripts/ scripts/aibom-scripts/
 RUN CGO_ENABLED=0 GOOS=linux go build -o webhook-server ./cmd/webhook/
 
 # ubi-micro: no package manager or shell, just the base filesystem -- enough for

@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"flag"
+	"testing"
+)
 
 func TestOwnNamespacePrefersPodNamespaceEnv(t *testing.T) {
 	t.Setenv("POD_NAMESPACE", "  aibom-system  ")
@@ -16,5 +19,29 @@ func TestOwnNamespaceEmptyWhenUndeterminable(t *testing.T) {
 	t.Setenv("POD_NAMESPACE", "")
 	if got := ownNamespace(); got != "" {
 		t.Fatalf("expected empty namespace when undeterminable, got %q", got)
+	}
+}
+
+func TestFlagsFromEnvFillsOnlyUnsetFlags(t *testing.T) {
+	fs := flag.NewFlagSet("t", flag.ContinueOnError)
+	url := fs.String("prometheus-url", "default", "")
+	port := fs.Int("port", 8443, "")
+	lookup := func(k string) (string, bool) {
+		v, ok := map[string]string{"AIBOM_PROMETHEUS_URL": "http://env", "AIBOM_PORT": "1"}[k]
+		return v, ok
+	}
+	if err := fs.Parse([]string{"--port=9443"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := flagsFromEnv(fs, lookup); err != nil {
+		t.Fatal(err)
+	}
+	if *url != "http://env" || *port != 9443 {
+		t.Fatalf("got url=%q port=%d, want the env URL and the command-line port", *url, *port)
+	}
+	fresh := flag.NewFlagSet("t", flag.ContinueOnError)
+	fresh.Int("port", 8443, "")
+	if err := flagsFromEnv(fresh, func(string) (string, bool) { return "x", true }); err == nil {
+		t.Fatal("want an error for an unparseable value")
 	}
 }
