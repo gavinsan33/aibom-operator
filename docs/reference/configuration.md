@@ -83,5 +83,6 @@ Any flag not given on the command line can also be set with an environment varia
 | `--prometheus-url` | `https://thanos-querier.openshift-monitoring.svc:9091` | See `prometheus.url`. |
 | `--debug-keep-postprocess-jobs`, `--debug-telemetry-all-pods` | `false` | See `debug.*`. |
 | `--registry-label-lookup` | `true` | See `gitProvenance.registryLookup`. |
+| `--console-plugin` | `true` | Operator mode only: register the AIBOM console plugin the OLM bundle deploys, on OpenShift 4.22 or later. `AIBOM_CONSOLE_PLUGIN=false` in the Subscription turns it off. |
 | `--operator` | `false` | Runs the OLM install's operator instead of the webhook: registers the webhook and reconciles `AIBOMWorkloadNamespace` objects. The operator's Deployment in the CSV sets it. |
 | `--strip-finalizers` | `false` | Removes this project's `aibom.io/log-extraction` and `aibom.io/log-extraction-pod` finalizers from every Job and Pod in the cluster, then exits. The chart's post-delete hook runs it. |

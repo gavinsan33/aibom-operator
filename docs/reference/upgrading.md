@@ -2,7 +2,7 @@
 
 ## Upgrade order
 
-With the operator, OLM upgrades everything when a new version appears in the Subscription's channel: the CRDs, both Deployments and, through the operator, every opted-in namespace's scripts and RBAC. Nothing below is needed; with `installPlanApproval: Manual`, approve the upgrade's InstallPlan.
+With the operator, OLM upgrades everything when a new version appears in the Subscription's channel: the CRDs, the Deployments (the console plugin's included) and, through the operator, every opted-in namespace's scripts and RBAC. Nothing below is needed; with `installPlanApproval: Manual`, approve the upgrade's InstallPlan.
 
 With the Helm charts, run these in order, as a cluster-admin, for each upgrade:
 

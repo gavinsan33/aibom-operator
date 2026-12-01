@@ -22,6 +22,8 @@ metadata:
     repository: https://github.com/gavinsan33/aibom-webhook-service
     support: Project AIBOM
     operatorframework.io/suggested-namespace: project-aibom
+    # Shows the "Console plugin: Enable" choice on the install page.
+    console.openshift.io/plugins: '["aibom-console-plugin"]'
     operators.operatorframework.io/internal-objects: '["aiboms.aibom.io","aibomtelemetries.aibom.io"]'
     features.operators.openshift.io/disconnected: "false"
     features.operators.openshift.io/fips-compliant: "false"
@@ -79,7 +81,14 @@ spec:
     ```
 
     Deleting it opts the namespace out. Read AIBOMs with `oc get aiboms`, the
-    `oc aibomrun` plugin, or the AIBOM console plugin.
+    `oc aibomrun` plugin, or the AIBOM console plugin, which this operator
+    deploys. Enable the plugin on the install page, or later from the
+    operator's details page.
+
+    The console plugin needs OpenShift 4.22 or later. On an older cluster
+    the operator doesn't register it, so enabling it has no effect, and it
+    posts a warning on this operator's Events tab. Set
+    `AIBOM_CONSOLE_PLUGIN=false` in the Subscription to turn the plugin off.
 
     ## Configuration
 
@@ -125,6 +134,11 @@ spec:
       image: quay.io/project-aibom/aibom-postprocess:latest
     - name: discovery
       image: quay.io/project-aibom/aibom-discovery:latest
+    # ponytail: the console plugin is versioned in its own repo, so its tag
+    # is pinned here (not :latest, which `just bundle` restamps with this
+    # bundle's version). Bump it with each plugin release.
+    - name: console-plugin
+      image: quay.io/project-aibom/aibom-console-plugin:2.6.6
   install:
     strategy: deployment
     spec:
@@ -235,8 +249,29 @@ spec:
               verbs: ["create"]
             - apiGroups: ["networking.k8s.io"]
               resources: ["networkpolicies"]
-              resourceNames: ["aibom-webhook-admission"]
-              verbs: ["get", "patch", "update"]
+              resourceNames: ["aibom-webhook-admission", "aibom-console-plugin-console-ingress"]
+              verbs: ["get", "patch", "update", "delete"]
+            # Registering the console plugin the bundle deploys, or removing
+            # it when it's turned off or the console is too old.
+            - apiGroups: ["console.openshift.io"]
+              resources: ["consoleplugins"]
+              verbs: ["create"]
+            - apiGroups: ["console.openshift.io"]
+              resources: ["consoleplugins"]
+              resourceNames: ["aibom-console-plugin"]
+              verbs: ["get", "patch", "update", "delete"]
+            # The OpenShift version, for whether the console can load the
+            # plugin, and the warning event on this CSV when it can't.
+            - apiGroups: ["config.openshift.io"]
+              resources: ["clusterversions"]
+              resourceNames: ["version"]
+              verbs: ["get"]
+            - apiGroups: ["operators.coreos.com"]
+              resources: ["clusterserviceversions"]
+              verbs: ["get"]
+            - apiGroups: [""]
+              resources: ["events"]
+              verbs: ["create"]
             # Releasing our finalizers when a namespace opts out.
             - apiGroups: ["batch"]
               resources: ["jobs"]
@@ -357,3 +392,54 @@ spec:
                       limits:
                         cpu: 200m
                         memory: 128Mi
+        # The console chart's deployment.yaml. No ServiceAccount of its own:
+        # it only serves static files and calls no API.
+        - name: aibom-console-plugin
+          spec:
+            replicas: 2
+            selector:
+              matchLabels:
+                app: aibom-console-plugin
+            template:
+              metadata:
+                labels:
+                  app: aibom-console-plugin
+              spec:
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: aibom-console-plugin
+                    image: quay.io/project-aibom/aibom-console-plugin:2.6.6
+                    ports:
+                      - containerPort: 9443
+                        protocol: TCP
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop: ["ALL"]
+                    resources:
+                      requests:
+                        cpu: 10m
+                        memory: 50Mi
+                    volumeMounts:
+                      - name: cert
+                        mountPath: /var/cert
+                        readOnly: true
+                      - name: nginx-conf
+                        mountPath: /etc/nginx/nginx.conf
+                        subPath: nginx.conf
+                        readOnly: true
+                      - name: nginx-conf
+                        mountPath: /usr/share/nginx/html/feature-flags.json
+                        subPath: feature-flags.json
+                        readOnly: true
+                volumes:
+                  - name: cert
+                    secret:
+                      secretName: aibom-console-plugin-cert
+                  - name: nginx-conf
+                    configMap:
+                      name: aibom-console-plugin

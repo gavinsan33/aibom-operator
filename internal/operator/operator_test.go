@@ -2,18 +2,21 @@ package operator
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 const testNS = "team-a"
@@ -36,8 +39,11 @@ func newOperatorWithDynamic(t *testing.T, dynObjs []runtime.Object, kubeObjs ...
 	t.Helper()
 	kubeObjs = append(kubeObjs, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNS}})
 	dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
-		GVR:           "AIBOMWorkloadNamespaceList",
-		podMonitorGVR: "PodMonitorList",
+		GVR:               "AIBOMWorkloadNamespaceList",
+		podMonitorGVR:     "PodMonitorList",
+		clusterVersionGVR: "ClusterVersionList",
+		csvGVR:            "ClusterServiceVersionList",
+		consolePluginGVR:  "ConsolePluginList",
 	}, dynObjs...)
 	return &Operator{Kube: fake.NewClientset(kubeObjs...), Dynamic: dyn, SystemNamespace: "project-aibom"}
 }
@@ -265,5 +271,167 @@ func TestReadyTransitionTimeChangesOnlyWithStatus(t *testing.T) {
 	c := conditions[0].(map[string]any)
 	if c["message"] != "new" || c["lastTransitionTime"] != "2020-01-01T00:00:00Z" {
 		t.Errorf("condition = %v, want the new message and the old transition time", c)
+	}
+}
+
+func clusterVersion(version string) *unstructured.Unstructured {
+	return &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "config.openshift.io/v1", "kind": "ClusterVersion",
+		"metadata": map[string]any{"name": "version"},
+		"status":   map[string]any{"desired": map[string]any{"version": version}},
+	}}
+}
+
+func existingConsolePlugin() *unstructured.Unstructured {
+	return &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "console.openshift.io/v1", "kind": "ConsolePlugin",
+		"metadata": map[string]any{"name": ConsolePluginName},
+	}}
+}
+
+// captureConsolePluginApply records the ConsolePlugin apply, which the fake
+// dynamic client can't perform for a new object.
+func captureConsolePluginApply(t *testing.T, o *Operator) *map[string]any {
+	t.Helper()
+	applied := map[string]any(nil)
+	o.Dynamic.(*dynamicfake.FakeDynamicClient).PrependReactor("patch", "consoleplugins", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		if err := json.Unmarshal(a.(k8stesting.PatchAction).GetPatch(), &applied); err != nil {
+			t.Fatal(err)
+		}
+		return true, &unstructured.Unstructured{Object: applied}, nil
+	})
+	return &applied
+}
+
+func TestConsoleSupportsPlugin(t *testing.T) {
+	for version, want := range map[string]bool{
+		"4.22.3": true, "4.22.0-0.nightly-2026-11-01": true, "4.23.0-ec.1": true, "5.0.1": true,
+		"4.21.9": false, "4.17.0": false, "3.11.0": false, "": false, "garbage": false,
+	} {
+		if got := consoleSupportsPlugin(version); got != want {
+			t.Errorf("consoleSupportsPlugin(%q) = %v, want %v", version, got, want)
+		}
+	}
+}
+
+func TestConsolePluginSkippedOnOldConsole(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("OPERATOR_CONDITION_NAME", "aibom-operator.v1.2.3")
+	csv := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "operators.coreos.com/v1alpha1", "kind": "ClusterServiceVersion",
+		"metadata": map[string]any{"name": "aibom-operator.v1.2.3", "namespace": "project-aibom", "uid": "csv-uid"},
+	}}
+	np := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: ConsolePluginName + "-console-ingress", Namespace: "project-aibom"}}
+	o := newOperatorWithDynamic(t, []runtime.Object{newCR(map[string]any{}), clusterVersion("4.21.9"), existingConsolePlugin(), csv}, np)
+	applied := captureConsolePluginApply(t, o)
+	for range 2 { // a resync mustn't post the warning again
+		if err := o.bootstrap(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if *applied != nil {
+		t.Error("ConsolePlugin applied on OpenShift 4.21")
+	}
+	if _, err := o.Dynamic.Resource(consolePluginGVR).Get(ctx, ConsolePluginName, metav1.GetOptions{}); err == nil {
+		t.Error("an earlier ConsolePlugin wasn't removed")
+	}
+	if _, err := o.Kube.NetworkingV1().NetworkPolicies("project-aibom").Get(ctx, ConsolePluginName+"-console-ingress", metav1.GetOptions{}); err == nil {
+		t.Error("the plugin's NetworkPolicy wasn't removed")
+	}
+	events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{})
+	if len(events.Items) != 1 {
+		t.Fatalf("want one warning event, got %d", len(events.Items))
+	}
+	e := events.Items[0]
+	if e.Type != corev1.EventTypeWarning || e.Reason != "ConsolePluginUnsupported" || e.InvolvedObject.UID != "csv-uid" ||
+		!strings.Contains(e.Message, "4.22") || !strings.Contains(e.Message, "4.21.9") {
+		t.Errorf("unexpected event: %+v", e)
+	}
+}
+
+func TestConsolePluginTurnedOff(t *testing.T) {
+	ctx := context.Background()
+	o := newOperatorWithDynamic(t, []runtime.Object{newCR(map[string]any{}), clusterVersion("4.22.3"), existingConsolePlugin()})
+	o.NoConsolePlugin = true
+	applied := captureConsolePluginApply(t, o)
+	if err := o.bootstrap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if *applied != nil {
+		t.Error("ConsolePlugin applied while turned off")
+	}
+	if _, err := o.Dynamic.Resource(consolePluginGVR).Get(ctx, ConsolePluginName, metav1.GetOptions{}); err == nil {
+		t.Error("an earlier ConsolePlugin wasn't removed")
+	}
+	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
+		t.Errorf("turning it off on purpose shouldn't warn, got %d events", len(events.Items))
+	}
+}
+
+func TestConsolePluginSkippedOffOpenShift(t *testing.T) {
+	o := newOperator(t, newCR(map[string]any{}))
+	applied := captureConsolePluginApply(t, o)
+	if err := o.bootstrap(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if *applied != nil {
+		t.Error("ConsolePlugin applied with no ClusterVersion")
+	}
+}
+
+func TestBootstrapRegistersConsolePlugin(t *testing.T) {
+	ctx := context.Background()
+	o := newOperatorWithDynamic(t, []runtime.Object{newCR(map[string]any{}), clusterVersion("4.22.3")})
+	applied := captureConsolePluginApply(t, o)
+	if err := o.bootstrap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	svc, _, _ := unstructured.NestedMap(*applied, "spec", "backend", "service")
+	if svc["name"] != ConsolePluginName || svc["namespace"] != "project-aibom" || svc["port"] != float64(consolePluginPort) {
+		t.Errorf("unexpected ConsolePlugin backend: %+v", svc)
+	}
+	if _, err := o.Kube.NetworkingV1().NetworkPolicies("project-aibom").Get(ctx, ConsolePluginName+"-console-ingress", metav1.GetOptions{}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestConsolePluginLeftAloneWithoutAVersion(t *testing.T) {
+	ctx := context.Background()
+	o := newOperatorWithDynamic(t, []runtime.Object{newCR(map[string]any{}), clusterVersion(""), existingConsolePlugin()})
+	if err := o.bootstrap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := o.Dynamic.Resource(consolePluginGVR).Get(ctx, ConsolePluginName, metav1.GetOptions{}); err != nil {
+		t.Error("a ConsolePlugin was removed while the OpenShift version was unknown")
+	}
+	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
+		t.Errorf("warned about an unknown version: %d events", len(events.Items))
+	}
+}
+
+// A warning that couldn't be posted (the CSV not readable yet) is retried on
+// the next resync instead of being dropped.
+func TestConsolePluginWarningRetried(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("OPERATOR_CONDITION_NAME", "aibom-operator.v1.2.3")
+	o := newOperatorWithDynamic(t, []runtime.Object{newCR(map[string]any{}), clusterVersion("4.21.9")})
+	if err := o.bootstrap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
+		t.Fatalf("posted an event with no CSV to attach it to")
+	}
+	csv := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "operators.coreos.com/v1alpha1", "kind": "ClusterServiceVersion",
+		"metadata": map[string]any{"name": "aibom-operator.v1.2.3", "namespace": "project-aibom", "uid": "csv-uid"},
+	}}
+	if _, err := o.Dynamic.Resource(csvGVR).Namespace("project-aibom").Create(ctx, csv, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.bootstrap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 1 {
+		t.Errorf("want the warning posted on the retry, got %d events", len(events.Items))
 	}
 }

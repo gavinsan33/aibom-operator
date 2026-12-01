@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -177,5 +178,29 @@ func TestRecordsPolicyMatchesChart(t *testing.T) {
 	}
 	if chart.Name != op.Name || !reflect.DeepEqual(chart.Spec, op.Spec) {
 		t.Errorf("chart admission-policy.yaml and the operator's records policy differ:\nchart:    %+v\noperator: %+v", chart.Spec, op.Spec)
+	}
+}
+
+// The console enables plugins by name, so the CSV's annotation, the bundle's
+// Service and the ConsolePlugin the operator creates must agree.
+func TestBundleConsolePluginName(t *testing.T) {
+	csv, err := os.ReadFile(bundleDir + "aibom-operator.clusterserviceversion.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(csv), `console.openshift.io/plugins: '["`+ConsolePluginName+`"]'`) {
+		t.Errorf("CSV's console.openshift.io/plugins annotation doesn't name %s", ConsolePluginName)
+	}
+	if _, err := os.Stat(bundleDir + ConsolePluginName + "_v1_service.yaml"); err != nil {
+		t.Error(err)
+	}
+	// The plugin's image is pinned (it isn't restamped by just bundle) in
+	// relatedImages and in its Deployment; a bump has to change both.
+	tags := map[string]bool{}
+	for _, m := range regexp.MustCompile(`aibom-console-plugin:(\S+)`).FindAllStringSubmatch(string(csv), -1) {
+		tags[m[1]] = true
+	}
+	if len(tags) != 1 {
+		t.Errorf("the CSV pins the console plugin at %d different tags, want one: %v", len(tags), tags)
 	}
 }
