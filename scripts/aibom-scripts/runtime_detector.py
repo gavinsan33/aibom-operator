@@ -1596,7 +1596,7 @@ def _install_torch_seed_hook():
 # biases and norm weights) rather than as a constructor argument, so
 # `defaults` holds torch's own weight_decay. Settings every group shares go in
 # `params`; when any differ, `param_groups` lists each group's differing
-# settings and its tensor count (the shape oc-aibom and the console plugin
+# settings and its tensor count (the shape oc-aibomrun and the console plugin
 # read).
 # ponytail: the first optimizer a process builds wins; a second one (a GAN's
 # discriminator, a multi-optimizer script) isn't recorded.

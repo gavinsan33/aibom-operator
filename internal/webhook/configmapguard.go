@@ -24,7 +24,7 @@ import (
 //
 // The attack this closes: a training pod PATCHes this ConfigMap to an
 // attacker-generated public key, matching a private key only the attacker
-// holds. A verifier (oc-aibom) checking a since-forged AIBOM -- signed with
+// holds. A verifier (oc-aibomrun) checking a since-forged AIBOM -- signed with
 // that attacker key, with the matching public key embedded in
 // spec.signaturePublicKey -- would then report it fully Verified, since its
 // embedded key now matches the (attacker-controlled) cluster anchor. Every

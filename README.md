@@ -18,7 +18,7 @@ A Kubernetes mutating admission webhook that automatically instruments AI worklo
 
 When the workload finishes, a postprocess Job compiles everything (hardware, datasets, model and training config, git provenance, Prometheus telemetry) into a signed, immutable `AIBOM` custom resource in the workload's namespace. To browse, filter, and compare AIBOMs, use the companion tools:
 
-- [`oc-aibom`](https://github.com/gavinsan33/oc-aibom): a `kubectl`/`oc` plugin (`oc aibomrun list|describe|diff|compare|graph|export`). It also verifies the AIBOM's signature.
+- [`oc-aibomrun`](https://github.com/gavinsan33/oc-aibomrun): a `kubectl`/`oc` plugin (`oc aibomrun list|describe|diff|compare|graph|export`). It also verifies the AIBOM's signature.
 - [`aibom-console-plugin`](https://github.com/gavinsan33/aibom-console-plugin): an OpenShift web console plugin with list, detail, and compare views and telemetry charts.
 
 **Full documentation lives on the [docs site](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/).** This README only covers what the project does and how to install it.
@@ -63,10 +63,10 @@ These steps need a cluster-admin. `--kube-as-user=system:admin` impersonates one
 
 Re-run step 2 whenever the scripts change; a stale `aibom-scripts` ConfigMap can fail pod startup in the namespace. After a workload completes:
 
-Preferred: the `oc aibomrun` plugin (install [`oc-aibom`](https://github.com/gavinsan33/oc-aibom) first; `aibomrun` is a plugin subcommand, not a built-in `oc` one), or the console plugin in the web UI:
+Preferred: the `oc aibomrun` plugin (install [`oc-aibomrun`](https://github.com/gavinsan33/oc-aibomrun) first; `aibomrun` is a plugin subcommand, not a built-in `oc` one), or the console plugin in the web UI:
 
 ```bash
-# Requires the oc-aibom plugin
+# Requires the oc-aibomrun plugin
 oc aibomrun list -n <namespace>
 oc aibomrun describe <name> -n <namespace>
 oc aibomrun export <name> -n <namespace> -o cyclonedx   # CycloneDX 1.6 JSON on stdout
