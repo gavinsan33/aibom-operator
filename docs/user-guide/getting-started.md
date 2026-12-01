@@ -4,10 +4,10 @@
 
 | Your cluster | Install | Who enables a namespace |
 |---|---|---|
-| OpenShift 4.17+ | **The operator**, from OperatorHub (below) | The namespace's own admin, by creating an `AIBOMWorkloadNamespace` |
-| Kubernetes 1.30+, or working from source | [The Helm charts](helm.md) | A cluster-admin, by labeling the namespace and installing a chart there |
+| OpenShift 4.17+ | **[The operator](olm.md)**, from OperatorHub (recommended) | The namespace's own admin, by creating an `AIBOMWorkloadNamespace` |
+| Kubernetes 1.30+, or working from source | **[The Helm charts](helm.md)** | A cluster-admin, by labeling the namespace and installing a chart there |
 
-Either can be managed from Git; see [Installing with Argo CD](argocd.md). The rest of this page installs the operator on OpenShift.
+Either can be managed from Git; see [Installing with Argo CD](argocd.md). Check the cluster requirements below, follow the page for your install, then [verify](#verify) it.
 
 ## Cluster requirements
 
@@ -29,61 +29,9 @@ Instrumented pods pull the discovery image, `quay.io/project-aibom/aibom-discove
 
 Supported workload types are Job, JobSet, PyTorchJob and RayJob, plus any pod that requests a GPU (`nvidia.com/gpu`, `nvidia.com/gpu.shared`, `nvidia.com/mig-*` or `amd.com/gpu`). The Kubeflow Training Operator (PyTorchJob), JobSet and KubeRay are needed only if you run those kinds.
 
-## Install the operator
-
-As a cluster-admin, in the OpenShift console:
-
-1. Go to **Operators → OperatorHub** and search for **Project AIBOM**.
-2. Click **Install**. Keep the defaults: installation mode **All namespaces on the cluster**, and the suggested namespace `project-aibom`.
-3. Wait until **Operators → Installed Operators** shows the operator as **Succeeded**.
-
-"All namespaces" is the set of namespaces the operator watches, and the only mode it supports. It doesn't enable any of them: after install, no namespace is instrumented until one is opted in, as below.
-
-Or from the command line:
-
-```bash
-oc create namespace project-aibom
-oc apply -f - <<'YAML'
-apiVersion: operators.coreos.com/v1
-kind: OperatorGroup
-metadata:
-  name: aibom-operator
-  namespace: project-aibom
-spec: {}   # All namespaces mode: watches every namespace, enables none
----
-apiVersion: operators.coreos.com/v1alpha1
-kind: Subscription
-metadata:
-  name: aibom-operator
-  namespace: project-aibom
-spec:
-  name: aibom-operator
-  channel: alpha
-  source: community-operators
-  sourceNamespace: openshift-marketplace
-YAML
-oc get csv -n project-aibom -w   # until PHASE is Succeeded
-```
-
-## Enable a namespace
-
-Namespaces are opted in one at a time. An admin of the namespace, not necessarily a cluster-admin, creates one `AIBOMWorkloadNamespace` named `default` in it:
-
-```bash
-oc apply -n <namespace> -f - <<'YAML'
-apiVersion: aibom.io/v1alpha1
-kind: AIBOMWorkloadNamespace
-metadata:
-  name: default
-YAML
-oc get aibomns -n <namespace>   # READY should be True
-```
-
-The operator sets up the namespace and keeps it in step with the installed version, so there's nothing to re-run on upgrade. To opt out, delete it. See [Installing with OLM](olm.md) for configuration, upgrades and uninstalling.
-
 ## Verify
 
-Submit a Job in the namespace, then check the pod:
+Once a namespace is enabled, submit a Job in it, then check the pod:
 
 ```bash
 oc get pod <pod-name> -n <namespace> -o jsonpath='{.spec.initContainers[*].name}'

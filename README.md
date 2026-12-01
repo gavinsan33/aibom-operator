@@ -66,7 +66,7 @@ oc get pod <pod-name> -n <namespace> -o jsonpath='{.spec.initContainers[*].name}
 # Should output: aibom-discovery
 ```
 
-The operator keeps each enabled namespace in step with its version, so there's nothing to re-run on upgrade. See [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/) for the command-line install.
+The operator keeps each enabled namespace in step with its version, so there's nothing to re-run on upgrade. See [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/) for the command-line install.
 
 ### Kubernetes
 
@@ -108,8 +108,8 @@ oc get aibomrun <name> -n <namespace> -o yaml
 
 ## Documentation
 
-- [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/): choose an install, install the operator, enable a namespace, verify
-- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/): operator configuration, upgrades and uninstalling
+- [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/getting-started/): choose an install, cluster requirements, verify
+- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/olm/): the operator for OpenShift: install, enable namespaces, configuration, upgrades, uninstalling
 - [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/helm/): the charts, for Kubernetes and working from source
 - [Annotations](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/annotations/): optional `aibom.io/*` experiment metadata
 - [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-webhook-service/user-guide/troubleshooting/)
