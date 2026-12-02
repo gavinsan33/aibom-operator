@@ -73,4 +73,6 @@ jobs:
           password: ${{ secrets.QUAY_ROBOT_TOKEN }}
 
       - name: Build, validate and push the dev bundle
+        env:
+          CONTAINER_ENGINE: docker
         run: just bundle --repo=$REGISTRY --out=dist --push
