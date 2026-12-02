@@ -21,7 +21,7 @@ To filter, inspect, and compare the resulting `AIBOM` custom resources, see the 
 
 ```mermaid
 flowchart LR
-    subgraph whns["Webhook namespace"]
+    subgraph whns["AIBOM namespace"]
         webhook["Admission<br/>webhook"]
         watcher["Watcher"]
         post["Postprocess<br/>Job"]

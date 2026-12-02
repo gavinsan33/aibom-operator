@@ -151,7 +151,7 @@ flowchart TD
     WG --> WC["containers.json from the live Pod API:<br/>image, image_id, gpu_limit, pod_gpu_count, cpu/mem limits,<br/>terminated reason + exit, restarts, finished_at,<br/>job_result, job_failure_reason, llm-d.ai/role"]
     WM --> WO
     WC --> WO
-    WO["Inputs ConfigMap → postprocess Job in the webhook namespace"]
+    WO["Inputs ConfigMap → postprocess Job in the AIBOM namespace"]
 ```
 
 ## 5 · Model
