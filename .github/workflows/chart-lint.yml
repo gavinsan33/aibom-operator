@@ -1,9 +1,7 @@
 name: Chart lint
 
-# helm lint is the only Mandatory check in the community chart-verifier profile
-# the OpenShift Helm catalog uses, so running it on every chart change catches a
-# broken template or values.schema.json before it reaches a release or the
-# catalog submission. platform=openshift exercises the OpenShift-only branches
+# Running helm lint on every chart change catches a broken template or
+# values.schema.json before it reaches a release. platform=openshift exercises the OpenShift-only branches
 # (image caching, BuildConfig gating) that auto can't detect without a cluster.
 on:
   pull_request:

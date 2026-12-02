@@ -3,8 +3,7 @@
 # `just olm-submit` on the first submission. File-based catalog with a basic
 # template, so the channel is the bundle's own (alpha) rather than a generated
 # semver name. Map each OpenShift version the operator supports (4.17+).
-# reviewers is the equivalent of the Helm catalog's OWNERS users: who can
-# submit versions that merge without a maintainer's review.
+# reviewers: who can submit versions that merge without a maintainer's review.
 reviewers:
   - gavinsan33
   - memalhot
