@@ -38,8 +38,12 @@ const (
 	// Opting a namespace in or out changes who can do what in it (the
 	// operator creates RoleBindings there), so it takes the namespace's admin
 	// role, the one that can create RoleBindings, not edit. A namespace being
-	// deleted is exempt, or the namespace controller couldn't remove it.
+	// deleted is exempt, or the namespace controller couldn't remove it. So is
+	// an update that leaves the spec alone on an object already being deleted
+	// (the DELETE was checked), or the garbage collector couldn't drop the
+	// foregroundDeletion finalizer and the object would hang in Terminating.
 	workloadNamespaceExpression = "has(namespaceObject.metadata.deletionTimestamp) || " +
+		"(request.operation == 'UPDATE' && has(oldObject.metadata.deletionTimestamp) && object.spec == oldObject.spec) || " +
 		"authorizer.group('rbac.authorization.k8s.io').resource('rolebindings').namespace(request.namespace).check('create').allowed()"
 	workloadNamespaceMessage = "opting a namespace in or out of AIBOM collection needs its admin role (the right to create RoleBindings in it), since it changes who can do what there"
 )
