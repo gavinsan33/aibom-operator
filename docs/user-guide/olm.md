@@ -10,9 +10,9 @@ The OLM install needs OpenShift, since it relies on the service-ca operator for 
 
 As a cluster-admin, in the OpenShift console:
 
-1. Go to **Operators → OperatorHub** and search for **Project AIBOM**.
+1. Go to **Operators → OperatorHub** (**Ecosystem → Software Catalog** in newer consoles) and search for **Project AIBOM**.
 2. Click **Install**. Keep the defaults: installation mode **All namespaces on the cluster**, and the suggested namespace `project-aibom`.
-3. Wait until **Operators → Installed Operators** shows the operator as **Succeeded**.
+3. Wait until **Operators → Installed Operators** (**Ecosystem → Installed Operators** in newer consoles) shows the operator as **Succeeded**.
 
 Or from the command line:
 
