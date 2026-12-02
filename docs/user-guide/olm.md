@@ -154,4 +154,8 @@ oc delete clusterrole aibom-system-webhook aibom-view aibom-workload-webhook aib
   aibom-workload-dataset-key-reader aibom-workload-namespace-admin aibom-workload-namespace-view
 ```
 
-As with Helm, the CRDs and existing AIBOMs are left in place.
+As with Helm, the CRDs and existing AIBOMs are left in place. To remove them too, which deletes every AIBOM record:
+
+```bash
+oc delete crd aiboms.aibom.io aibomtelemetries.aibom.io aibomworkloadnamespaces.aibom.io
+```
