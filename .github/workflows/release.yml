@@ -8,9 +8,7 @@ name: Release
 # The Quay robot needs push access to the three image repos as well as the two
 # chart repos.
 #
-# Both chart tarballs are also attached to a GitHub release for the tag, along
-# with aibom-webhook-X.Y.Z-catalog.tgz, the webhook chart without its CRDs, and
-# aibom-crds.yaml, the CRDs it leaves out. The OLM bundle image
+# Both chart tarballs are also attached to a GitHub release for the tag. The OLM bundle image
 # (aibom-operator-bundle:X.Y.Z) is pushed too, and its directory is attached as
 # aibom-operator-bundle-X.Y.Z.tgz for a community-operators submission.
 on:
@@ -97,11 +95,6 @@ jobs:
       - name: Publish charts
         run: just chart-push --version=${{ steps.version.outputs.version }} --repo=$REGISTRY --out=dist
 
-      # The catalog doesn't accept charts with CRDs, so it gets this copy of the
-      # webhook chart; its users apply aibom-crds.yaml from this release.
-      - name: Package the webhook chart and its CRDs for the OpenShift Helm catalog
-        run: just _chart-package-catalog dist ${{ steps.version.outputs.version }}
-
       # From the dist/bundle that `just bundle` stamped and validated above.
       - uses: docker/build-push-action@v6
         with:
@@ -113,10 +106,7 @@ jobs:
       - name: Package the OLM bundle for community-operators
         run: tar czf dist/aibom-operator-bundle-${{ steps.version.outputs.version }}.tgz -C dist bundle
 
-      # `just catalog-submit` submits aibom-webhook-X.Y.Z-catalog.tgz and the
-      # namespace chart's tarball to the OpenShift Helm catalog
-      # (charts/community/project-aibom/<chart>/X.Y.Z/), which hosts its own copy.
       - name: Create the GitHub release with the chart tarballs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.tgz dist/aibom-crds.yaml --verify-tag --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/*.tgz --verify-tag --generate-notes
