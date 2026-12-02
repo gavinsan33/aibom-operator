@@ -25,8 +25,8 @@ When the workload finishes, a postprocess Job compiles everything (hardware, dat
 
 ## How It Works
 
-1. An admin labels a namespace: `oc label namespace my-ns aibom.io/enabled=true`
-2. An admin installs the namespace chart once per namespace, which adds the `aibom-scripts` ConfigMap, RBAC, and the HMAC signing keys
+1. A namespace is opted in: with the operator, its admin creates an `AIBOMWorkloadNamespace`; with the Helm charts, a cluster-admin labels it `aibom.io/enabled=true` and installs the namespace chart there
+2. Either way, the namespace gets the `aibom-scripts` ConfigMap and the RBAC the webhook and workloads need
 3. A user submits a Job, JobSet, PyTorchJob, or RayJob (or any pod requesting a GPU: `nvidia.com/gpu`, MIG, `nvidia.com/gpu.shared` or `amd.com/gpu`) in that namespace
 4. The API server calls the webhook, which injects an `aibom-discovery` init container (hardware snapshot), dataset detection hooks, a dataset-signing sidecar, and an `aibom.io/instrumented: "true"` label. The user's YAML is untouched
 5. When the Job completes (or the pod is deleted, for long-running pods like KServe predictors), the watcher creates a postprocess Job that compiles and creates the `AIBOM`
@@ -35,33 +35,60 @@ The webhook always fails open (`failurePolicy: Ignore`): if the service is down 
 
 ## Prerequisites
 
-- OpenShift 4.17+, or Kubernetes 1.30+ with [cert-manager](https://cert-manager.io/) installed. Off OpenShift, see [Kubernetes without OpenShift](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/getting-started/#kubernetes-without-openshift).
-- `helm` 3.x
-- Cluster-admin (the charts install cluster-scoped RBAC)
+- OpenShift 4.17+, or Kubernetes 1.30+ with [cert-manager](https://cert-manager.io/) installed.
+- Cluster-admin to install. With the operator, namespace admins enable their own namespaces after that.
 - To build from source: Go 1.26+ and [`just`](https://github.com/casey/just) (`make install-just`)
 
 ## Setup
 
-Both charts are published to Quay as OCI artifacts, so no checkout is needed.
+| Your cluster | Install |
+|---|---|
+| OpenShift | The operator, from OperatorHub. Namespace admins opt in with an `AIBOMWorkloadNamespace`. |
+| Kubernetes, or working from source | The Helm charts, published to Quay as OCI artifacts. See [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/helm/). |
+| Either, from Git | See [Installing with Argo CD](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/argocd/). |
+
+### OpenShift
+
+Install **Project AIBOM** from **Operators → OperatorHub** in the console (**Ecosystem → Software Catalog** in newer consoles) with the defaults (suggested namespace `project-aibom`). That enables no namespaces: each one is opted in by one of its admins:
 
 ```bash
-# 1. Install the webhook
-helm upgrade --install aibom-webhook oci://quay.io/project-aibom/aibom-webhook \
-  -n project-aibom --create-namespace --kube-as-user=system:admin
+# 1. Enable a namespace
+oc apply -n <namespace> -f - <<'YAML'
+apiVersion: aibom.io/v1alpha1
+kind: AIBOMWorkloadNamespace
+metadata:
+  name: default
+YAML
+oc get aibomns -n <namespace>   # READY should be True
 
-# 2. Enable a workload namespace (it must already exist)
-oc label namespace <namespace> aibom.io/enabled=true --overwrite
-helm upgrade --install aibom-ns-<namespace> oci://quay.io/project-aibom/aibom-workload-namespace \
-  -n <namespace> --kube-as-user=system:admin
-
-# 3. Verify: submit a Job, then check the pod for the init container
+# 2. Verify: submit a Job, then check the pod for the init container
 oc get pod <pod-name> -n <namespace> -o jsonpath='{.spec.initContainers[*].name}'
 # Should output: aibom-discovery
 ```
 
-These steps need a cluster-admin. `--kube-as-user=system:admin` impersonates one; where impersonation isn't available (ROSA, ARO), log in as a cluster-admin and drop it.
+The operator keeps each enabled namespace in step with its version, so there's nothing to re-run on upgrade. See [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/olm/) for the command-line install.
 
-Re-run step 2 whenever the scripts change; a stale `aibom-scripts` ConfigMap can fail pod startup in the namespace. After a workload completes:
+### Kubernetes
+
+```bash
+# 1. Install the webhook
+helm upgrade --install aibom-webhook oci://quay.io/project-aibom/aibom-webhook \
+  -n project-aibom --create-namespace \
+  --set prometheus.url=<prometheus-url>
+
+# 2. Enable a workload namespace (it must already exist)
+kubectl label namespace <namespace> aibom.io/enabled=true --overwrite
+helm upgrade --install aibom-ns-<namespace> oci://quay.io/project-aibom/aibom-workload-namespace \
+  -n <namespace>
+```
+
+Re-run step 2 whenever you upgrade; a stale `aibom-scripts` ConfigMap can fail pod startup in the namespace. The same charts work on OpenShift; see [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/helm/), including [Kubernetes without OpenShift](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/helm/#kubernetes-without-openshift) for the other differences.
+
+Without a published chart, `just deploy`, `just deploy-buildconfig`, and `just setup-namespace` do the same from a checkout; see [Development](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/development/).
+
+### Reading AIBOMs
+
+After a workload completes:
 
 Preferred: the `oc aibomrun` plugin (install [`oc-aibomrun`](https://github.com/gavinsan33/oc-aibomrun) first; `aibomrun` is a plugin subcommand, not a built-in `oc` one), or the console plugin in the web UI:
 
@@ -79,14 +106,11 @@ oc get aibomrun -n <namespace>
 oc get aibomrun <name> -n <namespace> -o yaml
 ```
 
-On OpenShift you can install an operator through OLM instead, after which namespace admins opt their own namespaces in with an `AIBOMWorkloadNamespace`, with no cluster-admin step per namespace. See [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/olm/).
-
-Without a published chart, `just deploy`, `just deploy-buildconfig`, and `just setup-namespace` do the same from a checkout; see [Development](https://gavinsan33.github.io/project-aibom/aibom-operator/reference/development/).
-
 ## Documentation
 
-- [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/getting-started/): install, enable a namespace, verify, uninstall
-- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/olm/): the operator, and opting namespaces in without a cluster-admin
+- [Getting Started](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/getting-started/): choose an install, cluster requirements, verify
+- [Installing with OLM](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/olm/): the operator for OpenShift: install, enable namespaces, configuration, upgrades, uninstalling
+- [Installing with Helm](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/helm/): the charts, for Kubernetes and working from source
 - [Annotations](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/annotations/): optional `aibom.io/*` experiment metadata
 - [Troubleshooting](https://gavinsan33.github.io/project-aibom/aibom-operator/user-guide/troubleshooting/)
 - [Detected Fields](https://gavinsan33.github.io/project-aibom/aibom-operator/CAPABILITIES/): every field the pipeline can populate, and how

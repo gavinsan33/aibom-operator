@@ -26,8 +26,9 @@ nav:
   - Home: index.md
   - User Guide:
       - Getting Started: user-guide/getting-started.md
-      - Installing with Argo CD: user-guide/argocd.md
       - Installing with OLM: user-guide/olm.md
+      - Installing with Helm: user-guide/helm.md
+      - Installing with Argo CD: user-guide/argocd.md
       - Annotations: user-guide/annotations.md
       - Troubleshooting: user-guide/troubleshooting.md
   - Reference:

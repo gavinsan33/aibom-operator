@@ -4,27 +4,27 @@ On OpenShift, Project AIBOM can be installed as an operator through the Operator
 
 The operator runs the same webhook and watcher as the `aibom-webhook` chart. A second Deployment, `aibom-operator`, does what the `aibom-workload-namespace` chart does in a Helm install, for each namespace that opts in.
 
-!!! note
-    The operator isn't listed in OperatorHub yet. Until it is, install it from its bundle image as described below. The OLM install needs OpenShift, since it relies on the service-ca operator for the webhook's certificate.
+The OLM install needs OpenShift, since it relies on the service-ca operator for the webhook's certificate. On Kubernetes, use [the Helm charts](helm.md).
 
 ## Install the operator
 
-As a cluster-admin, install the bundle for a release into `project-aibom` with [`operator-sdk`](https://sdk.operatorframework.io/docs/installation/), which creates the catalog, OperatorGroup and Subscription for you:
+As a cluster-admin, in the OpenShift console:
+
+1. Go to **Operators → OperatorHub** (**Ecosystem → Software Catalog** in newer consoles) and search for **Project AIBOM**.
+2. Click **Install**. Keep the defaults: installation mode **All namespaces on the cluster**, and the suggested namespace `project-aibom`.
+3. Wait until **Operators → Installed Operators** (**Ecosystem → Installed Operators** in newer consoles) shows the operator as **Succeeded**.
+
+Or from the command line:
 
 ```bash
 oc create namespace project-aibom
-operator-sdk run bundle quay.io/project-aibom/aibom-operator-bundle:<version> -n project-aibom
-```
-
-Once the operator is in a catalog on your cluster, a Subscription installs it like any other operator. To manage it and the namespace opt-ins from Git, see [Installing with Argo CD](argocd.md#with-the-operator).
-
-```yaml
+oc apply -f - <<'YAML'
 apiVersion: operators.coreos.com/v1
 kind: OperatorGroup
 metadata:
   name: aibom-operator
   namespace: project-aibom
-spec: {}        # AllNamespaces, the only install mode supported
+spec: {}   # All namespaces mode: watches every namespace, enables none
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
@@ -34,18 +34,26 @@ metadata:
 spec:
   name: aibom-operator
   channel: alpha
-  source: <catalog source>
+  source: community-operators
   sourceNamespace: openshift-marketplace
-```
-
-Check that the three Deployments (the webhook, the operator and the console plugin) are running:
-
-```bash
-oc get csv,deployments -n project-aibom
+YAML
+oc get csv -n project-aibom -w   # until PHASE is Succeeded
+oc get deployments -n project-aibom   # aibom-webhook, aibom-operator and aibom-console-plugin
 ```
 
 !!! note "Installing enables no namespaces"
-    OLM installs the operator in **All namespaces** mode, the only one it supports. That's the set of namespaces the operator watches for `AIBOMWorkloadNamespace` objects, not the set it instruments: right after install, no namespace is enabled and no pod is touched. A namespace is enabled only once an `AIBOMWorkloadNamespace` exists in it, which takes an admin of that namespace, and disabled again when it's deleted.
+    **All namespaces** is the only install mode the operator supports, and it's the set of namespaces the operator watches for `AIBOMWorkloadNamespace` objects, not the set it instruments: right after install, no namespace is enabled and no pod is touched. A namespace is enabled only once an `AIBOMWorkloadNamespace` exists in it, which takes an admin of that namespace, and disabled again when it's deleted.
+
+To manage the operator and the namespace opt-ins from Git, see [Installing with Argo CD](argocd.md#with-the-operator).
+
+### Installing a version that isn't in the catalog
+
+To try a release still under review, or a build from `just bundle --push`, install its bundle image with [`operator-sdk`](https://sdk.operatorframework.io/docs/installation/), which creates a temporary catalog, OperatorGroup and Subscription:
+
+```bash
+oc create namespace project-aibom
+operator-sdk run bundle quay.io/project-aibom/aibom-operator-bundle:<version> -n project-aibom
+```
 
 ## Enable the console plugin
 
@@ -57,7 +65,7 @@ To turn the plugin off, set `AIBOM_CONSOLE_PLUGIN=false` in the Subscription (se
 
 ## Opt a namespace in
 
-A namespace admin creates one `AIBOMWorkloadNamespace`, which must be named `default`:
+Namespaces are opted in one at a time. An admin of the namespace, not necessarily a cluster-admin, creates one `AIBOMWorkloadNamespace` in it, which must be named `default`:
 
 ```yaml
 apiVersion: aibom.io/v1alpha1
@@ -75,7 +83,7 @@ The operator then creates the `aibom-scripts` ConfigMap, the RoleBindings for th
 oc get aibomns -n team-a
 ```
 
-`READY` is `True` once the namespace is enabled. If the PodMonitor API isn't installed, the namespace is still enabled and the condition's message says that serving-engine metrics aren't scraped (`oc get aibomns -n team-a -o wide`).
+`READY` is `True` once the namespace is enabled; then [verify](getting-started.md#verify) it with a Job. The operator keeps the namespace in step with the installed version, so there's nothing to re-run on upgrade. If the PodMonitor API isn't installed, the namespace is still enabled and the condition's message says that serving-engine metrics aren't scraped (`oc get aibomns -n team-a -o wide`).
 
 The signing keys aren't created up front: the webhook creates any missing key when it admits the namespace's first instrumented pod, and never replaces one after that. See [Signing Keys](../reference/signing.md).
 

@@ -45,6 +45,7 @@ oc get aibomns -n <namespace> -o wide
 - **No `READY` value at all**: the operator hasn't processed it. Check that it's running and read its log: `oc logs deploy/aibom-operator -n project-aibom`. If the operator pod is crash-looping at startup, the log says which of the webhook configuration, NetworkPolicy or monitoring binding it couldn't create.
 - **`False` with "cannot change roleRef"**: the namespace still has the RoleBindings from an `aibom-workload-namespace` Helm release. Uninstall that release (`helm uninstall aibom-ns-<namespace> -n <namespace>`); the operator recreates them on its next retry.
 - **`True`, with a note that serving-engine metrics aren't scraped**: the cluster has no PodMonitor API, so inference performance telemetry is skipped. Everything else works; set `spec.vllmMetrics: false` to drop the note.
+- **`False` with reason `SystemNamespace`**: it's in the operator's own namespace, which can't be enabled. Create it in a namespace that runs workloads.
 - **The create is rejected with "must be named default"**: there's one per namespace, and it must be named `default`.
 
 ## "denied request" when deleting an AIBOM or opting a namespace in
@@ -75,7 +76,7 @@ Releases from 1.0.5 on refuse to install the namespace chart into an unlabeled n
 
 A stale `aibom-scripts` ConfigMap can fail pod startup for every instrumented workload in the namespace. The dataset detector hook mounts `runtime_detector.py` from that ConfigMap, and the `aibom-discovery` and `aibom-dataset-sidecar` init containers each run a script from it.
 
-Re-run the workload-namespace install (see [Getting Started](getting-started.md)) to refresh it.
+With Helm, re-run the workload-namespace install (see [Installing with Helm](helm.md#enable-a-workload-namespace)) to refresh it. The operator keeps it current itself.
 
 ## An AIBOM has no stored time series, or `AIBOMTelemetry` objects are left over
 

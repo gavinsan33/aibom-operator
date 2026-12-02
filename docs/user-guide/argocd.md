@@ -32,7 +32,7 @@ metadata:
 spec:
   name: aibom-operator
   channel: alpha
-  source: <catalog source>
+  source: community-operators
   sourceNamespace: openshift-marketplace
   installPlanApproval: Automatic
   config:
@@ -126,7 +126,7 @@ spec:
       - CreateNamespace=true
 ```
 
-Add any other values you'd pass to `helm`, as listed in [Configuration](../reference/configuration.md). On Kubernetes without OpenShift, set `platform: kubernetes` and install cert-manager first, as in [Getting Started](getting-started.md#kubernetes-without-openshift).
+Add any other values you'd pass to `helm`, as listed in [Configuration](../reference/configuration.md). On Kubernetes without OpenShift, set `platform: kubernetes` and install cert-manager first, as in [Installing with Helm](helm.md#kubernetes-without-openshift).
 
 Point Argo CD at the quay.io chart, as above, not at the OpenShift Helm catalog's copy. The catalog's copy leaves out the CRDs, and its check for missing CRDs can't run under Argo CD, which renders without cluster access, so a sync would succeed and every AIBOM would then fail to be created.
 
