@@ -97,6 +97,18 @@ AIBOMs and their telemetry are read-only to everyone in the namespace, as with t
 
 Delete the `AIBOMWorkloadNamespace`. The operator removes the `aibom.io/enabled` label (unless someone else also set it, in which case it stays), releases the webhook's finalizers from the namespace's Jobs and pods so none are left `Terminating`, and the objects it created are garbage-collected. Existing AIBOMs stay.
 
+## What the operator manages
+
+Besides each opted-in namespace's objects, the operator creates these, since an OLM bundle can't carry them:
+
+- the `aibom-webhook` MutatingWebhookConfiguration;
+- the `aibom-records` and `aibom-workload-namespaces` admission policies and their bindings;
+- the `aibom-postprocess-monitoring-view` ClusterRoleBinding, which lets postprocess Jobs query Prometheus;
+- the `aibom-webhook` RoleBinding and the `aibom-webhook-admission` NetworkPolicy in `project-aibom`;
+- the `aibom-console-plugin` ConsolePlugin and its `aibom-console-plugin-console-ingress` NetworkPolicy, on OpenShift 4.22 or later unless the plugin is turned off.
+
+It applies all of them at startup and again every 10 minutes, along with every enabled namespace's objects. It doesn't watch them, so a manual edit lasts until the next pass and is then undone; change them through the [configuration](#configuration) below instead. Creating or deleting an `AIBOMWorkloadNamespace` takes effect straight away.
+
 ## Configuration
 
 An OLM install has no Helm values. The settings the webhook chart exposes as values are environment variables instead, named `AIBOM_` plus the webhook's flag name in upper case with underscores, set in the Subscription's `spec.config.env`:
