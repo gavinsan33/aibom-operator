@@ -84,5 +84,5 @@ Any flag not given on the command line can also be set with an environment varia
 | `--debug-keep-postprocess-jobs`, `--debug-telemetry-all-pods` | `false` | See `debug.*`. |
 | `--registry-label-lookup` | `true` | See `gitProvenance.registryLookup`. |
 | `--console-plugin` | `true` | Operator mode only: register the AIBOM console plugin the OLM bundle deploys, on OpenShift 4.22 or later. `AIBOM_CONSOLE_PLUGIN=false` in the Subscription turns it off. |
-| `--operator` | `false` | Runs the OLM install's operator instead of the webhook: registers the webhook and reconciles `AIBOMWorkloadNamespace` objects. The operator's Deployment in the CSV sets it. |
+| `--operator` | `false` | Runs the OLM install's operator instead of the webhook: registers the webhook and reconciles `AIBOMWorkloadNamespace` objects (see [What the operator manages](../user-guide/olm.md#what-the-operator-manages)). The operator's Deployment in the CSV sets it. |
 | `--strip-finalizers` | `false` | Removes this project's `aibom.io/log-extraction` and `aibom.io/log-extraction-pod` finalizers from every Job and Pod in the cluster, then exits. The chart's post-delete hook runs it. |
