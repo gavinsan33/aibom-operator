@@ -67,6 +67,10 @@ spec:
           env:
             - name: HOME
               value: /tmp
+            # transformers 5 loads prebuilt kernels from the Hub by default; they
+            # don't load against this image's PyTorch build (undefined symbol).
+            - name: USE_HUB_KERNELS
+              value: "NO"
             - name: HF_TOKEN
               valueFrom:
                 secretKeyRef:
