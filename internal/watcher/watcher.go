@@ -798,6 +798,28 @@ func signingKeyBytes(data map[string][]byte, field string) []byte {
 	return append([]byte{}, bytes.Trim(v, " \t\n\r\v\f")...)
 }
 
+// Values of the AIBOM's data_integrity entries, one per signed source of a pod.
+const (
+	integrityVerified   = "verified"   // the HMAC matched
+	integrityUnverified = "unverified" // no key to check against (none created yet, or unreadable): passed through
+	integrityDropped    = "dropped"    // missing or invalid signature: left out of the AIBOM
+)
+
+// verifyStatus is the integrity status of one payload, or "" when the pod
+// reported none, so a source that never ran isn't listed.
+func verifyStatus(key []byte, payload, sigHex string) string {
+	switch {
+	case payload == "":
+		return ""
+	case key == nil:
+		return integrityUnverified
+	case verifySignature(key, payload, sigHex):
+		return integrityVerified
+	default:
+		return integrityDropped
+	}
+}
+
 // verifySignature reports whether sigHex is a valid HMAC-SHA256 of payload
 // under key. Used for both discovery-<pod>.json and storage-<pod>.json,
 // which share one key (see fetchDiscoverySigningKey). An empty/missing
@@ -844,7 +866,7 @@ func collectAIBOMAnnotations(annotations map[string]string) map[string]string {
 	return result
 }
 
-func (w *Watcher) createDataConfigMap(ctx context.Context, namespace, configMapName, jobName string, discoveries []string, datasets []string, annotations map[string]string, containersJSON, storageJSON string) error {
+func (w *Watcher) createDataConfigMap(ctx context.Context, namespace, configMapName, jobName string, discoveries []string, datasets []string, annotations map[string]string, containersJSON, storageJSON, integrityJSON string) error {
 	// Build discovery data: array of discovery objects
 	var discoveryArray []json.RawMessage
 	for _, d := range discoveries {
@@ -876,6 +898,7 @@ func (w *Watcher) createDataConfigMap(ctx context.Context, namespace, configMapN
 		"annotations.json": string(annotationsJSON),
 		"containers.json":  containersJSON,
 		"storage.json":     storageJSON,
+		"integrity.json":   integrityJSON,
 	}
 
 	// The pods themselves may have already created this ConfigMap (writing their
@@ -1023,7 +1046,11 @@ func mergeDatasets(datasets []string) string {
 // pointed it at: a JobSet sibling writes to its own child Job's, not
 // the triggering Job's. Bare pods, and Job pods of the trigger itself, use
 // configMapName.
-func (w *Watcher) buildPostprocessInputs(ctx context.Context, namespace, configMapName string, pods []corev1.Pod, jobResults map[string]batchv1.JobCondition) (discoveries, datasets []string, containersJSON, storageJSON string) {
+//
+// integrityJSON maps each pod to how its discovery, storage and dataset data
+// fared under HMAC verification (see verifyStatus), so the AIBOM records what
+// was checked instead of the outcome living only in this process's log.
+func (w *Watcher) buildPostprocessInputs(ctx context.Context, namespace, configMapName string, pods []corev1.Pod, jobResults map[string]batchv1.JobCondition) (discoveries, datasets []string, containersJSON, storageJSON, integrityJSON string) {
 	dataCMs := map[string]*corev1.ConfigMap{}
 	getCM := func(name string, logMissing bool) *corev1.ConfigMap {
 		if cm, ok := dataCMs[name]; ok {
@@ -1077,6 +1104,7 @@ func (w *Watcher) buildPostprocessInputs(ctx context.Context, namespace, configM
 	}
 
 	dsByPod := make(map[string]string, len(pods))
+	integrity := map[string]map[string]string{}
 	for _, pod := range pods {
 		disc, discSig, ds, dsSig, storage, storageSig := extractDataFromPod(&pod, dataCMFor(&pod))
 		if disc == "" && ds == "" && storage == "" {
@@ -1087,17 +1115,29 @@ func (w *Watcher) buildPostprocessInputs(ctx context.Context, namespace, configM
 				}
 			}
 		}
-		if disc != "" && signingKey != nil && !verifySignature(signingKey, disc, discSig) {
-			log.Printf("warning: dropping unverified discovery data for pod %s/%s (missing or invalid signature)", namespace, pod.Name)
-			disc = ""
+		status := map[string]string{}
+		for _, v := range []struct {
+			kind string
+			key  []byte
+			data *string
+			sig  string
+		}{
+			{"discovery", signingKey, &disc, discSig},
+			{"storage", signingKey, &storage, storageSig},
+			{"dataset", datasetSigningKey, &ds, dsSig},
+		} {
+			st := verifyStatus(v.key, *v.data, v.sig)
+			if st == "" {
+				continue
+			}
+			status[v.kind] = st
+			if st == integrityDropped {
+				log.Printf("warning: dropping unverified %s data for pod %s/%s (missing or invalid signature)", v.kind, namespace, pod.Name)
+				*v.data = ""
+			}
 		}
-		if storage != "" && signingKey != nil && !verifySignature(signingKey, storage, storageSig) {
-			log.Printf("warning: dropping unverified storage data for pod %s/%s (missing or invalid signature)", namespace, pod.Name)
-			storage = ""
-		}
-		if ds != "" && datasetSigningKey != nil && !verifySignature(datasetSigningKey, ds, dsSig) {
-			log.Printf("warning: dropping unverified dataset data for pod %s/%s (missing or invalid signature)", namespace, pod.Name)
-			ds = ""
+		if len(status) > 0 {
+			integrity[pod.Name] = status
 		}
 		discoveries = append(discoveries, disc)
 		dsByPod[pod.Name] = ds
@@ -1261,7 +1301,8 @@ func (w *Watcher) buildPostprocessInputs(ctx context.Context, namespace, configM
 		}
 	}
 	raw, _ := json.Marshal(containers)
-	return discoveries, datasets, string(raw), storageJSON
+	integrityRaw, _ := json.Marshal(integrity)
+	return discoveries, datasets, string(raw), storageJSON, string(integrityRaw)
 }
 
 // createPostprocessJobCore creates the data ConfigMap and the postprocess Job for a
@@ -1288,9 +1329,9 @@ func (w *Watcher) createPostprocessJobCore(ctx context.Context, namespace, trigg
 		return postprocessName, nil
 	}
 
-	discoveries, datasets, containersJSON, storageJSON := w.buildPostprocessInputs(ctx, namespace, configMapName, pods, jobResults)
+	discoveries, datasets, containersJSON, storageJSON, integrityJSON := w.buildPostprocessInputs(ctx, namespace, configMapName, pods, jobResults)
 
-	if err := w.createDataConfigMap(ctx, w.namespace, inputsName, triggerName, discoveries, datasets, annotations, containersJSON, storageJSON); err != nil {
+	if err := w.createDataConfigMap(ctx, w.namespace, inputsName, triggerName, discoveries, datasets, annotations, containersJSON, storageJSON, integrityJSON); err != nil {
 		log.Printf("warning: could not create postprocess inputs configmap for %s/%s: %v", namespace, triggerName, err)
 	}
 
