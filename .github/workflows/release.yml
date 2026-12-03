@@ -60,6 +60,8 @@ jobs:
           sudo install operator-sdk /usr/local/bin/operator-sdk
 
       - name: Build and validate the OLM bundle
+        env:
+          CONTAINER_ENGINE: docker
         run: just bundle --version=${{ steps.version.outputs.version }} --repo=$REGISTRY --out=dist
 
       - uses: docker/build-push-action@v6

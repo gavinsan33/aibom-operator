@@ -17,6 +17,9 @@ platform := env("AIBOM_PLATFORM", "openshift")
 kubectl := if platform == "openshift" { "oc" } else { "kubectl" }
 # Identity cluster-scoped steps impersonate. Empty uses your own credentials.
 admin_as := if platform == "openshift" { "system:admin" } else { "" }
+# Container engine for image builds: podman if installed, else docker.
+# Override with CONTAINER_ENGINE=docker.
+engine := env("CONTAINER_ENGINE", `command -v podman >/dev/null 2>&1 && echo podman || echo docker`)
 
 # --- Build & test ------------------------------------------------------------
 
@@ -83,7 +86,7 @@ docker-build *args:
         git diff --quiet HEAD || sha="${sha}-dirty"
         img="aibom-operator:${sha}"
     fi
-    docker build -t "$repo/$img" .
+    {{ engine }} build -t "$repo/$img" .
 
 [group('images')]
 docker-push *args:
@@ -105,7 +108,7 @@ docker-push *args:
         git diff --quiet HEAD || sha="${sha}-dirty"
         img="aibom-operator:${sha}"
     fi
-    docker push "$repo/$img"
+    {{ engine }} push "$repo/$img"
 
 [group('images')]
 docker-build-postprocess *args:
@@ -127,7 +130,7 @@ docker-build-postprocess *args:
         git diff --quiet HEAD || sha="${sha}-dirty"
         img="aibom-postprocess:${sha}"
     fi
-    docker build -t "$repo/$img" -f postprocess/Dockerfile .
+    {{ engine }} build -t "$repo/$img" -f postprocess/Dockerfile .
 
 [group('images')]
 docker-push-postprocess *args:
@@ -149,7 +152,7 @@ docker-push-postprocess *args:
         git diff --quiet HEAD || sha="${sha}-dirty"
         img="aibom-postprocess:${sha}"
     fi
-    docker push "$repo/$img"
+    {{ engine }} push "$repo/$img"
 
 # --- Cluster deployment --------------------------------------------------------
 
@@ -323,8 +326,8 @@ undeploy *args: _check-auth
 #
 # repo is the quay.io org/user to push under, e.g. quay.io/<your-org> — the
 # two image names (aibom-operator, aibom-postprocess) are appended
-# automatically. Requires the caller already logged in (`docker login quay.io`
-# / `podman login quay.io`) with push access to that repo.
+# automatically. Requires the caller already logged in (`podman login quay.io`
+# / `docker login quay.io`) with push access to that repo.
 #
 # Defaults to the local working tree's short SHA, suffixed "-dirty" if there
 # are uncommitted changes — unlike `just deploy-buildconfig`, there's no git
@@ -335,8 +338,7 @@ undeploy *args: _check-auth
 deploy-local *args: _check-auth
     #!/usr/bin/env bash
     set -euo pipefail
-    engine=docker
-    command -v docker >/dev/null 2>&1 || engine=podman
+    engine={{ engine }}
     repo="{{ default_repo }}"
     version=""
     values_file=""
@@ -649,7 +651,7 @@ chart-push *args:
 # Without --version it's the dev build, pointing at the :latest images CI builds
 # from main. --push pushes the image; to try it on a cluster, then run
 # `operator-sdk run bundle <repo>/aibom-operator-bundle:<tag> -n project-aibom`.
-# Needs operator-sdk and docker or podman.
+# Needs operator-sdk and podman or docker.
 # Usage: just bundle [--version=X.Y.Z] [--repo=<repo>] [--out=<dir>] [--push]
 [group('olm')]
 bundle *args:
@@ -673,8 +675,7 @@ bundle *args:
         [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: --version must be X.Y.Z, got '$version'" >&2; exit 1; }
         tag="$version"
     fi
-    engine=docker
-    if ! docker info >/dev/null 2>&1 && command -v podman >/dev/null 2>&1; then engine=podman; fi
+    engine={{ engine }}
     rm -rf "$out/bundle"
     mkdir -p "$out"
     cp -R bundle "$out/bundle"
