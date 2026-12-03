@@ -863,6 +863,21 @@ def test_gpu_hardware_reads_amd_exporter(monkeypatch):
     assert 'gpu_total_vram{namespace="ns", pod="p1"}' in seen[0]
 
 
+def test_gpu_queries_accept_dcgm_exporter_4_7_names(monkeypatch):
+    # dcgm-exporter 4.7 (GPU Operator 26.7) renamed the gauges, in base units.
+    for key, new in (("gpu_utilization", "DCGM_FI_DEV_GPU_UTIL_RATIO{exported_namespace=\"{namespace}\", exported_pod=\"{pod_name}\"})) * 100"),
+                     ("gpu_memory_used", "DCGM_FI_DEV_FB_USED_BYTES{exported_namespace=\"{namespace}\", exported_pod=\"{pod_name}\"})) / 1048576"),
+                     ("gpu_power", "DCGM_FI_DEV_BOARD_POWER_WATTS{exported_namespace=\"{namespace}\", exported_pod=\"{pod_name}\"})")):
+        assert new in pp.TELEMETRY_QUERIES[key]["query"]
+        assert new.split("{")[0] in pp.SERIES_QUERIES[key]["query"]
+    seen = []
+    monkeypatch.setattr(pp, "JOB_NAMESPACE", "ns")
+    monkeypatch.setattr(pp, "query_prometheus_instant",
+                        lambda promql, t: seen.append(promql) or {"status": "success", "data": {"result": []}})
+    pp._dcgm_gpu_hardware("p1")
+    assert 'DCGM_FI_DEV_FB_CAPACITY_BYTES{exported_namespace="ns", exported_pod="p1"}) / 1048576' in seen[0]
+
+
 def test_gpu_queries_fall_back_to_amd_exporter():
     for key, amd in (("gpu_utilization", "gpu_gfx_activity"), ("gpu_memory_used", "gpu_used_vram"),
                      ("gpu_power", "gpu_power_usage")):

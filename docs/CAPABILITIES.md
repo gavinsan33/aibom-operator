@@ -41,7 +41,7 @@ Captured once per pod by the discovery init container into `discovery-<pod>.json
 |---|---|---|
 | GPU count | the pod's own GPU claims (`nvidia.com/gpu`, `gpu.shared`, `mig-*`, `amd.com/gpu`), summed across app containers and native sidecars (limit, else request), each `*.shared` time-sliced resource counted once; across pods, the GPU pods running at the same time are added up (a 4-node JobSet is 32; retries of one pod aren't), with each pod's own count on `execution_metadata.pods[].gpu_count` and `environment.node_count` their distinct nodes; `nvidia-smi --query-gpu=name` line count (AMD: allocated `/dev/dri/renderD*` nodes) only when no container claims a GPU | ✅ `environment.gpu_count` |
 | GPU model(s) | DCGM's `modelName` label (`DCGM_FI_DEV_FB_TOTAL`, by `exported_pod`), else `nvidia-smi --query-gpu=name`; AMD: the Device Metrics Exporter's `card_model` label (`gpu_total_vram`), else sysfs `product_name` (else the PCI device ID) | ✅ `environment.gpu_type` — only the **first** model; a mixed-model node's other GPU types are dropped |
-| GPU memory per device (VRAM) | DCGM's device framebuffer (`DCGM_FI_DEV_FB_TOTAL`), else `nvidia-smi --query-gpu=memory.total`; AMD: `gpu_total_vram`, else sysfs `mem_info_vram_total` | ✅ `environment.gpu_memory_mb` (list, one per GPU; omitted if any GPU's is unknown, e.g. MI300 partitions without the exporter) |
+| GPU memory per device (VRAM) | DCGM's device framebuffer (`DCGM_FI_DEV_FB_TOTAL`, or `DCGM_FI_DEV_FB_CAPACITY_BYTES` on dcgm-exporter 4.7+), else `nvidia-smi --query-gpu=memory.total`; AMD: `gpu_total_vram`, else sysfs `mem_info_vram_total` | ✅ `environment.gpu_memory_mb` (list, one per GPU; omitted if any GPU's is unknown, e.g. MI300 partitions without the exporter) |
 | GPU driver version | `nvidia-smi --query-gpu=driver_version`; AMD: `/sys/module/amdgpu/version` (DKMS driver only) | ✅ `environment.driver_version` |
 | CUDA version | `nvidia-smi` (`CUDA Version` line) — the newest CUDA the **driver** supports, not the toolkit torch was built with (`environment.torch_cuda_version`, below). Not reported for AMD | ✅ `environment.cuda_version` |
 
@@ -284,9 +284,9 @@ Queried directly against Prometheus/Thanos Querier (`PROMETHEUS_URL`) once the w
 
 | Metric | Source | Unit |
 |---|---|---|
-| GPU utilization | `DCGM_FI_DEV_GPU_UTIL`; AMD: `gpu_gfx_activity` | percent |
-| GPU memory used | `DCGM_FI_DEV_FB_USED`; AMD: `gpu_used_vram` | MiB |
-| GPU power draw | `DCGM_FI_DEV_POWER_USAGE`; AMD: `gpu_power_usage`, else `gpu_package_power` | watts |
+| GPU utilization | `DCGM_FI_DEV_GPU_UTIL` (dcgm-exporter 4.7+: `DCGM_FI_DEV_GPU_UTIL_RATIO` × 100); AMD: `gpu_gfx_activity` | percent |
+| GPU memory used | `DCGM_FI_DEV_FB_USED` (4.7+: `DCGM_FI_DEV_FB_USED_BYTES`, converted); AMD: `gpu_used_vram` | MiB |
+| GPU power draw | `DCGM_FI_DEV_POWER_USAGE` (4.7+: `DCGM_FI_DEV_BOARD_POWER_WATTS`); AMD: `gpu_power_usage`, else `gpu_package_power` | watts |
 | CPU usage | `container_cpu_usage_seconds_total` (rate) | cores |
 | Memory usage | `container_memory_working_set_bytes` | GiB (binary, like a Kubernetes `8Gi` limit) |
 | Network receive throughput | `container_network_receive_bytes_total` (rate) | Mbps (decimal, 10⁶ bits/s) |
