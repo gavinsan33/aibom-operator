@@ -169,6 +169,10 @@ The existing signature cannot simply be copied into the CycloneDX document, beca
 
 Properties under `aibomrun:signature:*` are facts about the record's signature, not a claim that the CycloneDX bytes are signed.
 
+| `spec.data` path | CycloneDX 1.6 | Rule |
+|---|---|---|
+| `data_integrity.<pod>.{discovery,storage,dataset}` | properties `aibomrun:integrity:<pod>:<source>` on `metadata.component`, value `verified`, `unverified` or `dropped` | property; from format 1.2.0, *not seen in the records* |
+
 ## Linking to k8s-aibom
 
 A serving workload in a namespace enabled for both projects (`aibom.io/enabled` for this one, `aibom.k8saibom.dev/enabled` for k8s-aibom) can have both an `AIBOM` record from this project and an `AIBOM` document from k8s-aibom. CycloneDX links documents with a BOM-Link: `urn:cdx:<serialNumber UUID>/<version>` for a whole document, `urn:cdx:<uuid>/<version>#<bom-ref>` for one element in it.

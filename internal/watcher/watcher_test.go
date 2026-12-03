@@ -1024,6 +1024,9 @@ func TestPostprocessDropsForgedDiscoveryData(t *testing.T) {
 	if cm.Data["discovery.json"] != "[]" {
 		t.Errorf("expected forged discovery data to be dropped, got discovery.json = %q", cm.Data["discovery.json"])
 	}
+	if want := `{"web-pod":{"discovery":"dropped"}}`; cm.Data["integrity.json"] != want {
+		t.Errorf("integrity.json = %q, want %q", cm.Data["integrity.json"], want)
+	}
 }
 
 // TestPostprocessKeepsValidlySignedDiscoveryData is the companion positive
@@ -1063,6 +1066,9 @@ func TestPostprocessKeepsValidlySignedDiscoveryData(t *testing.T) {
 	if cm.Data["discovery.json"] != "["+genuineDiscovery+"]" {
 		t.Errorf("expected genuine discovery data to survive verification, got discovery.json = %q", cm.Data["discovery.json"])
 	}
+	if want := `{"web-pod":{"discovery":"verified"}}`; cm.Data["integrity.json"] != want {
+		t.Errorf("integrity.json = %q, want %q", cm.Data["integrity.json"], want)
+	}
 }
 
 // TestPostprocessKeepsUnverifiedDiscoveryWhenNoSigningKeyConfigured covers
@@ -1100,6 +1106,9 @@ func TestPostprocessKeepsUnverifiedDiscoveryWhenNoSigningKeyConfigured(t *testin
 	}
 	if cm.Data["discovery.json"] != "["+unsignedDiscovery+"]" {
 		t.Errorf("expected unsigned discovery data to pass through when no signing key is configured, got discovery.json = %q", cm.Data["discovery.json"])
+	}
+	if want := `{"web-pod":{"discovery":"unverified"}}`; cm.Data["integrity.json"] != want {
+		t.Errorf("integrity.json = %q, want %q", cm.Data["integrity.json"], want)
 	}
 }
 
@@ -1701,7 +1710,7 @@ func TestBuildPostprocessInputs_ReadsPre130ConfigMapName(t *testing.T) {
 	}
 	w := &Watcher{clientset: fake.NewSimpleClientset(legacy)}
 
-	discoveries, _, _, _ := w.buildPostprocessInputs(context.Background(), "ns", aibomdata.ConfigMapName(job), []corev1.Pod{*pod}, nil)
+	discoveries, _, _, _, _ := w.buildPostprocessInputs(context.Background(), "ns", aibomdata.ConfigMapName(job), []corev1.Pod{*pod}, nil)
 
 	if len(discoveries) != 1 || discoveries[0] != `{"gpu":{"gpu_count":"1"}}` {
 		t.Errorf("discoveries = %q, want the pre-#130 ConfigMap's entry", discoveries)
@@ -1724,7 +1733,7 @@ func TestBuildPostprocessInputs_CapturesOOMKilledStatus(t *testing.T) {
 	}
 	w := &Watcher{clientset: fake.NewSimpleClientset()}
 
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
 
 	var containers []struct {
 		PodName          string `json:"pod_name"`
@@ -1762,7 +1771,7 @@ func TestBuildPostprocessInputs_CapturesFinishedAt(t *testing.T) {
 	}
 	w := &Watcher{clientset: fake.NewSimpleClientset()}
 
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
 
 	var containers []struct {
 		FinishedAt string `json:"finished_at"`
@@ -1783,7 +1792,7 @@ func TestBuildPostprocessInputs_NoStatusOmitsTerminatedFields(t *testing.T) {
 	pod := instrumentedPod("running-job", "ns")
 	w := &Watcher{clientset: fake.NewSimpleClientset()}
 
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
 
 	if strings.Contains(containersJSON, "terminated_reason") {
 		t.Errorf("expected no terminated_reason field when no container status is reported, got: %s", containersJSON)
@@ -1799,7 +1808,7 @@ func TestBuildPostprocessInputs_CapturesResourceLimits(t *testing.T) {
 	pod.Spec.Containers[0].Resources.Limits[corev1.ResourceCPU] = resource.MustParse("2")
 	w := &Watcher{clientset: fake.NewSimpleClientset()}
 
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
 
 	var containers []struct {
 		MemoryLimitBytes *int64 `json:"memory_limit_bytes"`
@@ -1833,7 +1842,7 @@ func TestBuildPostprocessInputs_CapturesGPUClaim(t *testing.T) {
 	})
 	w := &Watcher{clientset: fake.NewSimpleClientset()}
 
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
 
 	var containers []struct {
 		Name     string `json:"name"`
@@ -1867,7 +1876,7 @@ func TestBuildPostprocessInputs_PodGPUCountIncludesSidecars(t *testing.T) {
 	}}
 	w := &Watcher{clientset: fake.NewSimpleClientset()}
 
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
 
 	var containers []struct {
 		PodGPUCount *int64 `json:"pod_gpu_count"`
@@ -1888,7 +1897,7 @@ func TestBuildPostprocessInputs_NoGPUClaimOmitsGPULimit(t *testing.T) {
 	pod.Spec.Containers[0].Resources = corev1.ResourceRequirements{} // drop the GPU claim
 	w := &Watcher{clientset: fake.NewSimpleClientset()}
 
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
 
 	if strings.Contains(containersJSON, "gpu_limit") {
 		t.Errorf("expected no gpu_limit field when the container claims no GPU, got: %s", containersJSON)
@@ -1900,7 +1909,7 @@ func TestBuildPostprocessInputs_NoResourceLimitsOmitsLimitFields(t *testing.T) {
 	pod := instrumentedPod("no-limits-job", "ns")
 	w := &Watcher{clientset: fake.NewSimpleClientset()}
 
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
 
 	if strings.Contains(containersJSON, "memory_limit_bytes") || strings.Contains(containersJSON, "cpu_limit_millis") {
 		t.Errorf("expected no limit fields when the container sets no memory/cpu limit, got: %s", containersJSON)
@@ -1924,7 +1933,7 @@ type capturedContainer struct {
 
 func capturedContainers(t *testing.T, w *Watcher, pods []corev1.Pod, jobResults map[string]batchv1.JobCondition) []capturedContainer {
 	t.Helper()
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", pods, jobResults)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", pods, jobResults)
 	var containers []capturedContainer
 	if err := json.Unmarshal([]byte(containersJSON), &containers); err != nil {
 		t.Fatalf("unmarshal containers.json: %v", err)
@@ -1968,7 +1977,7 @@ func TestBuildPostprocessInputs_NoRestartHistoryWhenNeverRestarted(t *testing.T)
 	}}
 	w := &Watcher{clientset: fake.NewSimpleClientset()}
 
-	_, _, containersJSON, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
+	_, _, containersJSON, _, _ := w.buildPostprocessInputs(context.Background(), "ns", "cm-name", []corev1.Pod{*pod}, nil)
 
 	for _, key := range []string{"restart_count", "last_terminated_reason", "last_exit_code", "job_result", "serving_role", "job_failure_reason"} {
 		if strings.Contains(containersJSON, key) {
@@ -2409,7 +2418,7 @@ func TestBuildPostprocessInputs_RankZeroNewestAttemptFirst(t *testing.T) {
 	}
 	w := &Watcher{clientset: fake.NewSimpleClientset(cm)}
 
-	_, datasets, _, _ := w.buildPostprocessInputs(context.Background(), "ns", cm.Name, pods, nil)
+	_, datasets, _, _, _ := w.buildPostprocessInputs(context.Background(), "ns", cm.Name, pods, nil)
 
 	if want := []string{"job-0-new", "job-0-old", "job-1-a"}; !reflect.DeepEqual(datasets, want) {
 		t.Errorf("dataset merge order = %v, want %v", datasets, want)
@@ -2812,7 +2821,7 @@ func TestBuildPostprocessInputs_ReadsSiblingFromItsOwnJobsConfigMap(t *testing.T
 		Data: map[string]string{"discovery-client-pod.json": `{"from":"client"}`}}
 	w := &Watcher{clientset: fake.NewSimpleClientset(serverCM, clientCM)}
 
-	discoveries, _, _, _ := w.buildPostprocessInputs(context.Background(), "ns", serverCM.Name, []corev1.Pod{*server, *client}, nil)
+	discoveries, _, _, _, _ := w.buildPostprocessInputs(context.Background(), "ns", serverCM.Name, []corev1.Pod{*server, *client}, nil)
 
 	if want := []string{`{"from":"server"}`, `{"from":"client"}`}; !reflect.DeepEqual(discoveries, want) {
 		t.Errorf("discoveries = %v, want %v", discoveries, want)

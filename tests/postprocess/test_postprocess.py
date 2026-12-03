@@ -4411,3 +4411,11 @@ def test_pods_record_container_images():
         {"name": "train", "image": "quay.io/org/train:v1", "image_id": "quay.io/org/train@sha256:abc"},
         {"name": "istio-proxy", "image": "istio/proxyv2:1.2"},
     ]
+
+
+def test_compile_aibom_records_data_integrity_only_when_given():
+    integrity = {"p1": {"discovery": "verified", "dataset": "dropped"}}
+    args = dict(discoveries=[{"pod_metadata": {"name": "p1"}}], detected_datasets=[],
+                runtime_info={}, annotations={}, telemetry=None)
+    assert pp.compile_aibom(**args, integrity=integrity)["data_integrity"] == integrity
+    assert "data_integrity" not in pp.compile_aibom(**args)
