@@ -152,7 +152,7 @@ spec:
     # here (not :latest, which `just bundle` restamps with this bundle's
     # version). Bump it with each plugin release.
     - name: console-plugin
-      image: quay.io/project-aibom/aibom-console-plugin:2.7.0
+      image: quay.io/project-aibom/aibom-console-plugin:2.8.0
   install:
     strategy: deployment
     spec:
@@ -428,7 +428,7 @@ spec:
                     type: RuntimeDefault
                 containers:
                   - name: aibom-console-plugin
-                    image: quay.io/project-aibom/aibom-console-plugin:2.7.0
+                    image: quay.io/project-aibom/aibom-console-plugin:2.8.0
                     ports:
                       - containerPort: 9443
                         protocol: TCP
