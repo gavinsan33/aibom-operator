@@ -863,6 +863,21 @@ def test_gpu_hardware_reads_amd_exporter(monkeypatch):
     assert 'gpu_total_vram{namespace="ns", pod="p1"}' in seen[0]
 
 
+def test_gpu_queries_accept_dcgm_exporter_4_7_names(monkeypatch):
+    # dcgm-exporter 4.7 (GPU Operator 26.7) renamed the gauges, in base units.
+    for key, new in (("gpu_utilization", "DCGM_FI_DEV_GPU_UTIL_RATIO{exported_namespace=\"{namespace}\", exported_pod=\"{pod_name}\"})) * 100"),
+                     ("gpu_memory_used", "DCGM_FI_DEV_FB_USED_BYTES{exported_namespace=\"{namespace}\", exported_pod=\"{pod_name}\"})) / 1048576"),
+                     ("gpu_power", "DCGM_FI_DEV_BOARD_POWER_WATTS{exported_namespace=\"{namespace}\", exported_pod=\"{pod_name}\"})")):
+        assert new in pp.TELEMETRY_QUERIES[key]["query"]
+        assert new.split("{")[0] in pp.SERIES_QUERIES[key]["query"]
+    seen = []
+    monkeypatch.setattr(pp, "JOB_NAMESPACE", "ns")
+    monkeypatch.setattr(pp, "query_prometheus_instant",
+                        lambda promql, t: seen.append(promql) or {"status": "success", "data": {"result": []}})
+    pp._dcgm_gpu_hardware("p1")
+    assert 'DCGM_FI_DEV_FB_CAPACITY_BYTES{exported_namespace="ns", exported_pod="p1"}) / 1048576' in seen[0]
+
+
 def test_gpu_queries_fall_back_to_amd_exporter():
     for key, amd in (("gpu_utilization", "gpu_gfx_activity"), ("gpu_memory_used", "gpu_used_vram"),
                      ("gpu_power", "gpu_power_usage")):
@@ -2075,6 +2090,46 @@ def test_compile_aibom_utilization_scales_storage_throughput_to_mbps():
     assert metrics["storage_read_throughput"]["max"] == 20
     assert metrics["storage_write_throughput"]["unit"] == "MBps"
     assert metrics["storage_write_throughput"]["avg"] == 5
+
+
+def _cpu_only_telemetry(pod="p1"):
+    return {"collected_at": "2024-01-01T00:00:00Z", "pods": [{"pod_name": pod, "metrics": {
+        "cpu_usage": _pod_metrics(avg=1, min_=0, max_=2, p95=2, unit="cores")}}]}
+
+
+def test_compile_aibom_warns_when_gpu_pod_has_no_gpu_metrics():
+    aibom = pp.compile_aibom(
+        discoveries=[{"pod_metadata": {"name": "p1"}, "gpu": {"gpu_count": 2}}], detected_datasets=[],
+        runtime_info={}, annotations={"experiment-intent": "training"}, telemetry=_cpu_only_telemetry(),
+    )
+    assert aibom["environment"]["gpu_count"] == 2
+    assert len(aibom["warnings"]) == 1
+    assert "gpu_utilization, gpu_memory_used, gpu_power" in aibom["warnings"][0]
+
+
+def test_compile_aibom_warns_when_serving_engine_has_no_metrics():
+    aibom = pp.compile_aibom(
+        discoveries=[], detected_datasets=[], runtime_info={},
+        annotations={"experiment-intent": "inference"}, telemetry=_cpu_only_telemetry(),
+        detected_model={"serving_engine": "lmdeploy"}, vllm_telemetry=None,
+    )
+    assert any(w.startswith("lmdeploy is serving") for w in aibom["warnings"])
+
+
+def test_compile_aibom_no_warnings_without_prometheus_or_gpus():
+    # No Prometheus at all: resource_utilization's note covers it.
+    aibom = pp.compile_aibom(
+        discoveries=[{"pod_metadata": {"name": "p1"}, "gpu": {"gpu_count": 2}}], detected_datasets=[],
+        runtime_info={}, annotations={"experiment-intent": "inference"}, telemetry=None,
+        detected_model={"serving_engine": "vllm"},
+    )
+    assert "warnings" not in aibom
+    # A CPU-only pod isn't expected to have GPU metrics.
+    aibom = pp.compile_aibom(
+        discoveries=[{"pod_metadata": {"name": "p1"}}], detected_datasets=[], runtime_info={},
+        annotations={"experiment-intent": "training"}, telemetry=_cpu_only_telemetry(),
+    )
+    assert "warnings" not in aibom
 
 
 # ---------------------------------------------------------------------------

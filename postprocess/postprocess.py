@@ -136,15 +136,35 @@ _AMD_GPU_METRICS = {
 }
 
 
-def _gpu_stat_query(key, agg, dcgm):
-    terms = [agg + "(" + dcgm + '{exported_namespace="{namespace}", exported_pod="{pod_name}"})']
+# dcgm-exporter 4.7 (GPU Operator 26.7) renamed its metrics to Prometheus
+# conventions, with base units: GPU_UTIL (percent) became GPU_UTIL_RATIO
+# (0-1), FB_USED/FB_TOTAL (MiB) became FB_USED_BYTES/FB_CAPACITY_BYTES, and
+# POWER_USAGE became BOARD_POWER_WATTS. Each entry is (name, the PromQL that
+# converts it to this module's unit); a cluster exports one generation, and
+# `or` takes whichever exists.
+_DCGM_GPU_METRICS = {
+    "gpu_utilization": [("DCGM_FI_DEV_GPU_UTIL", ""), ("DCGM_FI_DEV_GPU_UTIL_RATIO", " * 100")],
+    "gpu_memory_used": [("DCGM_FI_DEV_FB_USED", ""), ("DCGM_FI_DEV_FB_USED_BYTES", " / 1048576")],
+    "gpu_power": [("DCGM_FI_DEV_POWER_USAGE", ""), ("DCGM_FI_DEV_BOARD_POWER_WATTS", "")],
+}
+_DCGM_FB_TOTAL = [("DCGM_FI_DEV_FB_TOTAL", ""), ("DCGM_FI_DEV_FB_CAPACITY_BYTES", " / 1048576")]
+
+
+def _scaled(expr, conv):
+    return expr if not conv else "(" + expr + ")" + conv
+
+
+def _gpu_stat_query(key, agg):
+    terms = [_scaled(agg + "(" + n + '{exported_namespace="{namespace}", exported_pod="{pod_name}"})', f)
+             for n, f in _DCGM_GPU_METRICS[key]]
     terms += [agg + "(" + n + '{namespace="{namespace}", pod="{pod_name}"})' for n in _AMD_GPU_METRICS[key]]
     return " or ".join(terms)
 
 
-def _gpu_series_query(key, dcgm):
-    terms = ['{fn} by (exported_pod, gpu) ({fn}_over_time(' + dcgm
-             + '{exported_namespace="{namespace}", exported_pod=~"{pod_regex}"}[{win}s]))']
+def _gpu_series_query(key):
+    terms = [_scaled('{fn} by (exported_pod, gpu) ({fn}_over_time(' + n
+                     + '{exported_namespace="{namespace}", exported_pod=~"{pod_regex}"}[{win}s]))', f)
+             for n, f in _DCGM_GPU_METRICS[key]]
     terms += ['{fn} by (pod, gpu_id) ({fn}_over_time(' + n + '{namespace="{namespace}", pod=~"{pod_regex}"}[{win}s]))'
               for n in _AMD_GPU_METRICS[key]]
     return " or ".join(terms)
@@ -159,15 +179,15 @@ TELEMETRY_QUERIES = {
     # DCGM's own `namespace`/`pod` labels are dcgm-exporter's; the workload's
     # are `exported_namespace`/`exported_pod`.
     "gpu_utilization": {
-        "query": _gpu_stat_query("gpu_utilization", "avg", "DCGM_FI_DEV_GPU_UTIL"),
+        "query": _gpu_stat_query("gpu_utilization", "avg"),
         "unit": "percent",
     },
     "gpu_memory_used": {
-        "query": _gpu_stat_query("gpu_memory_used", "sum", "DCGM_FI_DEV_FB_USED"),
+        "query": _gpu_stat_query("gpu_memory_used", "sum"),
         "unit": "MiB",
     },
     "gpu_power": {
-        "query": _gpu_stat_query("gpu_power", "sum", "DCGM_FI_DEV_POWER_USAGE"),
+        "query": _gpu_stat_query("gpu_power", "sum"),
         "unit": "watts",
     },
     # rate()'s [5m] window matches what the pre-segmented-stats avg_* fields
@@ -388,15 +408,15 @@ VLLM_TELEMETRY_QUERIES = SERVING_TELEMETRY_QUERIES["vllm"]
 # _WORKLOAD_CONTAINERS filter the stats queries use).
 SERIES_QUERIES = {
     "gpu_utilization": {
-        "query": _gpu_series_query("gpu_utilization", "DCGM_FI_DEV_GPU_UTIL"),
+        "query": _gpu_series_query("gpu_utilization"),
         "unit": "percent", "aggregation": "avg", "gauge": True,
     },
     "gpu_memory_used": {
-        "query": _gpu_series_query("gpu_memory_used", "DCGM_FI_DEV_FB_USED"),
+        "query": _gpu_series_query("gpu_memory_used"),
         "unit": "MiB", "aggregation": "sum", "gauge": True,
     },
     "gpu_power": {
-        "query": _gpu_series_query("gpu_power", "DCGM_FI_DEV_POWER_USAGE"),
+        "query": _gpu_series_query("gpu_power"),
         "unit": "watts", "aggregation": "sum", "gauge": True,
     },
     "cpu_usage": {
@@ -2534,7 +2554,7 @@ def _dcgm_gpu_hardware(pod_name):
     """Best-effort GPU model + per-device memory for one pod from DCGM, sourced
     by the trusted postprocess Job from cluster metrics rather than the in-pod
     discovery container's nvidia-smi. dcgm-exporter tags DCGM_FI_DEV_FB_TOTAL
-    (the device's total framebuffer, MiB) with a `modelName` label and the
+    (the device's total framebuffer, MiB; FB_CAPACITY_BYTES on 4.7+) with a `modelName` label and the
     workload's `exported_pod`, so one instant query yields both, needing no RBAC
     beyond the cluster-monitoring-view the Job already holds. Returns
     {"gpu_models": "A100\\nA100", "gpu_memory_mb": [40960, 40960]} (one entry per
@@ -2546,8 +2566,9 @@ def _dcgm_gpu_hardware(pod_name):
     if not JOB_NAMESPACE or not pod_name:
         return {}
     promql = _substitute_pod_query(
-        'DCGM_FI_DEV_FB_TOTAL{exported_namespace="{namespace}", exported_pod="{pod_name}"}'
-        ' or gpu_total_vram{namespace="{namespace}", pod="{pod_name}"}',
+        " or ".join(_scaled(n + '{exported_namespace="{namespace}", exported_pod="{pod_name}"}', f)
+                    for n, f in _DCGM_FB_TOTAL)
+        + ' or gpu_total_vram{namespace="{namespace}", pod="{pod_name}"}',
         pod_name,
     )
     try:
@@ -4167,11 +4188,35 @@ def compile_aibom(
             "note": "No telemetry data available.",
         }
 
+    # Metrics that should be there but aren't. An exporter or engine that
+    # renames its metrics (dcgm-exporter 4.7 did) otherwise just empties the
+    # section, with nothing to say why.
+    # Only when Prometheus answered at all; otherwise resource_utilization's
+    # note already says so.
+    warnings = []
+    scraped = bool(telemetry and telemetry.get("pods"))
+    if scraped and (aibom.get("environment") or {}).get("gpu_count"):
+        got = aibom["resource_utilization"].get("metrics", {})
+        missing = [m for m in ("gpu_utilization", "gpu_memory_used", "gpu_power") if m not in got]
+        if missing:
+            warnings.append(
+                "GPUs were allocated but Prometheus returned no " + ", ".join(missing)
+                + "; check that the GPU exporter is scraped and its metric names are ones postprocess knows."
+            )
+    engine = (aibom.get("inference") or {}).get("serving_engine")
+    if scraped and engine in SERVING_TELEMETRY_QUERIES and not ((aibom["inference"].get("performance") or {}).get("metrics")):
+        warnings.append(
+            f"{engine} is serving but Prometheus returned none of its metrics; check that the "
+            "aibom-vllm-metrics PodMonitor scrapes the pod and the engine's metric names are ones postprocess knows."
+        )
+    if warnings:
+        aibom["warnings"] = warnings
+
     # Metadata
     aibom["_metadata"] = {
-        # Record format version: bump whenever spec.data's shape changes.
-        # Every record before 1.0.0 says 0.1.0, whatever its shape.
-        "aibom_version": "1.0.0",
+        # Record format version: bump whenever spec.data's shape changes
+        # (1.1.0: warnings). Every record before 1.0.0 says 0.1.0.
+        "aibom_version": "1.1.0",
         "generated_at": generated_at,
         "generator": "aibom-webhook postprocess",
         "generator_version": GENERATOR_VERSION,
