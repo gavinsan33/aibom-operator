@@ -547,6 +547,14 @@ def load_storage():
     return data
 
 
+def load_integrity():
+    """Per-pod HMAC verification status from the watcher (integrity.json):
+    {pod: {"discovery"|"storage"|"dataset": "verified"|"unverified"|"dropped"}}.
+    Absent from inputs built by a watcher older than this field."""
+    data = load_json_file(f"{INPUT_DIR}/integrity.json", "Data integrity")
+    return data if isinstance(data, dict) else {}
+
+
 def load_containers():
     data = load_json_file(f"{INPUT_DIR}/containers.json", "Container specs")
     if data is None:
@@ -3641,7 +3649,7 @@ def _agreed_seed(determinism):
 def compile_aibom(
     discoveries, detected_datasets, runtime_info, annotations, telemetry,
     detected_model=None, cli_dataset=None, detected_provenance=None, containers=None,
-    vllm_telemetry=None,
+    vllm_telemetry=None, integrity=None,
 ):
     print(f"  Discovery files: {len(discoveries)}")
     print(f"  Auto-detected datasets: {len(detected_datasets)}")
@@ -4212,11 +4220,18 @@ def compile_aibom(
     if warnings:
         aibom["warnings"] = warnings
 
+    # How each pod's in-pod data fared under the watcher's HMAC check, so a
+    # reader can tell verified data from data passed through with no key, and
+    # an empty section from one whose data was dropped for a bad signature.
+    if integrity:
+        aibom["data_integrity"] = integrity
+
     # Metadata
     aibom["_metadata"] = {
         # Record format version: bump whenever spec.data's shape changes
-        # (1.1.0: warnings). Every record before 1.0.0 says 0.1.0.
-        "aibom_version": "1.1.0",
+        # (1.1.0: warnings, 1.2.0: data_integrity). Every record before 1.0.0
+        # says 0.1.0.
+        "aibom_version": "1.2.0",
         "generated_at": generated_at,
         "generator": "aibom-webhook postprocess",
         "generator_version": GENERATOR_VERSION,
@@ -4442,6 +4457,7 @@ def main():
     annotations = load_annotations()
     containers = load_containers()
     storage = load_storage()
+    integrity = load_integrity()
     print()
 
     # Model detection from container commands, then from a KServe
@@ -4537,7 +4553,7 @@ def main():
             discoveries, detected_datasets, runtime_info, annotations, telemetry,
             detected_model=detected_model, cli_dataset=cli_dataset,
             detected_provenance=detected_provenance, containers=containers,
-            vllm_telemetry=vllm_telemetry,
+            vllm_telemetry=vllm_telemetry, integrity=integrity,
         )
     except Exception as e:
         print(f"ERROR: AIBOM compilation failed: {e}", file=sys.stderr)
