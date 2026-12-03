@@ -8,6 +8,9 @@ The OLM install needs OpenShift, since it relies on the service-ca operator for 
 
 ## Install the operator
 
+!!! note "Accounts that can only impersonate a cluster-admin"
+    The console installs as your own account, so if you can impersonate `system:admin` but don't hold `cluster-admin` yourself, it fails with `cannot create resource "operatorgroups"`. Use the command-line install below instead, adding `--as=system:admin` to each `oc` command.
+
 As a cluster-admin, in the OpenShift console:
 
 1. Go to **Operators → OperatorHub** (**Ecosystem → Software Catalog** in newer consoles) and search for **Project AIBOM**.
@@ -59,6 +62,22 @@ operator-sdk run bundle quay.io/project-aibom/aibom-operator-bundle:<version> -n
 
 The operator deploys the [AIBOM console plugin](https://gavinsan33.github.io/project-aibom/aibom-console-plugin/), so there's no separate chart to install. Choose **Enable** under **Console plugin** on the install page, or later on the operator's details page (**Console plugin: Disabled** → **Enabled**). The console reloads with the AIBOM views once the plugin's pods are ready.
 
+The **Console plugin** toggle appears only for cluster-admins, since it edits the cluster-wide `Console` operator config. Without it, for example if you can only impersonate `system:admin`, enable the plugin from the command line (add `--as=system:admin` if you need to):
+
+```bash
+oc get consoles.operator.openshift.io cluster -o json \
+  | jq '.spec.plugins = ((.spec.plugins // []) - ["aibom-console-plugin"] + ["aibom-console-plugin"])' \
+  | oc apply -f -
+```
+
+and disable it with:
+
+```bash
+oc get consoles.operator.openshift.io cluster -o json \
+  | jq '.spec.plugins -= ["aibom-console-plugin"]' \
+  | oc apply -f -
+```
+
 The plugin needs OpenShift 4.22 or later, the console version its SDK targets. On an older cluster the operator doesn't register it, so enabling it has no effect, and it posts a `ConsolePluginUnsupported` warning on the operator's **Events** tab saying so; use `oc aibomrun` or `oc get aiboms` instead. After a cluster upgrade to 4.22 the operator registers it on its next resync, within 10 minutes.
 
 To turn the plugin off, set `AIBOM_CONSOLE_PLUGIN=false` in the Subscription (see [Configuration](#configuration)). The operator then unregisters it. Its pods keep running, since the CSV defines the Deployment, but serve nothing the console loads.
@@ -76,6 +95,8 @@ metadata:
 spec:
   vllmMetrics: true   # the default; set false on a cluster without the Prometheus Operator
 ```
+
+Or in the console, with the project selected: **Installed Operators → Project AIBOM → AIBOM Workload Namespace → Create**, keeping the name `default`. Select the project before opening the tab. With **All Projects** selected it lists every namespace's `AIBOMWorkloadNamespace`, so anyone who can't list them cluster-wide gets a permission error there, though they can still create one in their own project. The `admin` role already includes OLM's read access in its namespace, so a namespace admin needs no extra role such as `aggregate-olm-view`.
 
 The operator then creates the `aibom-scripts` ConfigMap, the RoleBindings for the webhook, the postprocess Job and the namespace's pods, and the serving-engine PodMonitor, and labels the namespace `aibom.io/enabled=true` once the rest is in place. Check it with:
 
@@ -154,7 +175,7 @@ Opt every namespace out first, while the operator is still running, so it can re
 oc delete aibomworkloadnamespaces --all -A
 ```
 
-Disable the console plugin (the operator's details page, **Console plugin** → **Disabled**), so the console doesn't keep trying to load it. Then uninstall the operator from the console, or delete its Subscription and CSV. OLM doesn't remove what the operator itself created, so delete those by hand:
+Disable the console plugin (the operator's details page, **Console plugin** → **Disabled**, or [from the command line](#enable-the-console-plugin)), so the console doesn't keep trying to load it. Then uninstall the operator from the console, or delete its Subscription and CSV. OLM doesn't remove what the operator itself created, so delete those by hand:
 
 ```bash
 oc delete mutatingwebhookconfiguration aibom-webhook
