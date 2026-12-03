@@ -47,8 +47,8 @@ Each namespace's Application holds one object:
 apiVersion: aibom.io/v1alpha1
 kind: AIBOMWorkloadNamespace
 metadata:
-  name: default
-  namespace: team-a
+  name: default    # <- do not change
+  namespace: YOUR-NAMESPACE-HERE
 spec:
   vllmMetrics: true
 ```
