@@ -201,7 +201,9 @@ spec:
             - apiGroups: [""]
               resources: ["configmaps"]
               resourceNames: ["aibom-scripts"]
-              verbs: ["get", "patch", "update"]
+              # delete: OpenShift only lets an identity add an ownerReference
+              # to an existing object (a Helm install's) if it can delete it.
+              verbs: ["get", "patch", "update", "delete"]
             - apiGroups: ["rbac.authorization.k8s.io"]
               resources: ["rolebindings"]
               verbs: ["create"]
@@ -214,7 +216,7 @@ spec:
                 - aibom-webhook-dataset-hmac-key-reader
                 - aibom-workload-data
                 - aibom-workload-inferenceservices
-              verbs: ["get", "patch", "update"]
+              verbs: ["get", "patch", "update", "delete"]
             # Binding these roles, rather than holding their permissions,
             # is what lets the operator grant them per namespace.
             - apiGroups: ["rbac.authorization.k8s.io"]
