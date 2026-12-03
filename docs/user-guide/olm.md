@@ -71,8 +71,8 @@ Namespaces are opted in one at a time. An admin of the namespace, not necessaril
 apiVersion: aibom.io/v1alpha1
 kind: AIBOMWorkloadNamespace
 metadata:
-  name: default
-  namespace: team-a
+  name: default    # <- do not change
+  namespace: YOUR-NAMESPACE-HERE
 spec:
   vllmMetrics: true   # the default; set false on a cluster without the Prometheus Operator
 ```
