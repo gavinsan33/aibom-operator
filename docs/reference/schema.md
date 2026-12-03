@@ -53,6 +53,10 @@ A workload can have several pods: a multi-node JobSet, a server and its benchmar
 
 The postprocess Job queries Prometheus directly for the AIBOM's summary stats. It authenticates with its own ServiceAccount token and trusts the cluster's service-ca bundle on OpenShift, or the system trust store elsewhere. Set the endpoint with the chart's `prometheus.url` value, which defaults to OpenShift's Thanos Querier (`https://thanos-querier.openshift-monitoring.svc:9091`) on OpenShift and has no default elsewhere. Leave it empty to disable telemetry collection.
 
+### Warnings
+
+`spec.data.warnings`, from record format 1.1.0, is a list of strings, present only when Prometheus answered but returned nothing for metrics the run should have had: GPU metrics for a pod with GPUs, or the serving engine's metrics for a detected engine. The usual cause is an exporter or engine that renamed its metrics. It's absent from older records and from records with no telemetry at all, where `resource_utilization.note` explains instead.
+
 ### Stored time series
 
 The AIBOM itself holds only summary statistics per metric. A downsampled copy of each metric's time series is stored next to it in an `AIBOMTelemetry` custom resource (`aibomtelemetries.aibom.io`, short name `aibomtel`), so charts keep working after Prometheus's retention window. It is optional: an AIBOM without one has no `spec.data.telemetry_series_ref` and keeps only its summary stats. Neither reader queries Prometheus instead: `oc aibomrun graph` leaves such an AIBOM out with a note, and the console plugin shows no charts for it.

@@ -2092,6 +2092,46 @@ def test_compile_aibom_utilization_scales_storage_throughput_to_mbps():
     assert metrics["storage_write_throughput"]["avg"] == 5
 
 
+def _cpu_only_telemetry(pod="p1"):
+    return {"collected_at": "2024-01-01T00:00:00Z", "pods": [{"pod_name": pod, "metrics": {
+        "cpu_usage": _pod_metrics(avg=1, min_=0, max_=2, p95=2, unit="cores")}}]}
+
+
+def test_compile_aibom_warns_when_gpu_pod_has_no_gpu_metrics():
+    aibom = pp.compile_aibom(
+        discoveries=[{"pod_metadata": {"name": "p1"}, "gpu": {"gpu_count": 2}}], detected_datasets=[],
+        runtime_info={}, annotations={"experiment-intent": "training"}, telemetry=_cpu_only_telemetry(),
+    )
+    assert aibom["environment"]["gpu_count"] == 2
+    assert len(aibom["warnings"]) == 1
+    assert "gpu_utilization, gpu_memory_used, gpu_power" in aibom["warnings"][0]
+
+
+def test_compile_aibom_warns_when_serving_engine_has_no_metrics():
+    aibom = pp.compile_aibom(
+        discoveries=[], detected_datasets=[], runtime_info={},
+        annotations={"experiment-intent": "inference"}, telemetry=_cpu_only_telemetry(),
+        detected_model={"serving_engine": "lmdeploy"}, vllm_telemetry=None,
+    )
+    assert any(w.startswith("lmdeploy is serving") for w in aibom["warnings"])
+
+
+def test_compile_aibom_no_warnings_without_prometheus_or_gpus():
+    # No Prometheus at all: resource_utilization's note covers it.
+    aibom = pp.compile_aibom(
+        discoveries=[{"pod_metadata": {"name": "p1"}, "gpu": {"gpu_count": 2}}], detected_datasets=[],
+        runtime_info={}, annotations={"experiment-intent": "inference"}, telemetry=None,
+        detected_model={"serving_engine": "vllm"},
+    )
+    assert "warnings" not in aibom
+    # A CPU-only pod isn't expected to have GPU metrics.
+    aibom = pp.compile_aibom(
+        discoveries=[{"pod_metadata": {"name": "p1"}}], detected_datasets=[], runtime_info={},
+        annotations={"experiment-intent": "training"}, telemetry=_cpu_only_telemetry(),
+    )
+    assert "warnings" not in aibom
+
+
 # ---------------------------------------------------------------------------
 # compile_aibom: inference.performance from vLLM telemetry
 # ---------------------------------------------------------------------------

@@ -282,6 +282,8 @@ A source missing a field (a `.git` with no remote) is filled from the next one d
 
 Queried directly against Prometheus/Thanos Querier (`PROMETHEUS_URL`) once the workload's pods complete, only for pods with a detected GPU (unless `AIBOM_DEBUG_TELEMETRY_ALL_PODS=true`). Missing metrics are retried (`AIBOM_TELEMETRY_RETRY_ATTEMPTS`, default `3`; `AIBOM_TELEMETRY_RETRY_DELAY_S`, default `45`s) to absorb scrape-to-queryable delay.
 
+When Prometheus answers but a pod with GPUs has no GPU metrics, or a detected serving engine (vLLM, SGLang, LMDeploy, TGI) has none of its metrics, the AIBOM says so in a top-level `warnings` list of strings (format 1.1.0), so an exporter that renames its metrics (dcgm-exporter 4.7 did) shows up instead of leaving an empty section. With no telemetry at all, `resource_utilization.note` says that instead.
+
 | Metric | Source | Unit |
 |---|---|---|
 | GPU utilization | `DCGM_FI_DEV_GPU_UTIL` (dcgm-exporter 4.7+: `DCGM_FI_DEV_GPU_UTIL_RATIO` × 100); AMD: `gpu_gfx_activity` | percent |

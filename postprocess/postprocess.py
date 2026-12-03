@@ -4188,11 +4188,35 @@ def compile_aibom(
             "note": "No telemetry data available.",
         }
 
+    # Metrics that should be there but aren't. An exporter or engine that
+    # renames its metrics (dcgm-exporter 4.7 did) otherwise just empties the
+    # section, with nothing to say why.
+    # Only when Prometheus answered at all; otherwise resource_utilization's
+    # note already says so.
+    warnings = []
+    scraped = bool(telemetry and telemetry.get("pods"))
+    if scraped and (aibom.get("environment") or {}).get("gpu_count"):
+        got = aibom["resource_utilization"].get("metrics", {})
+        missing = [m for m in ("gpu_utilization", "gpu_memory_used", "gpu_power") if m not in got]
+        if missing:
+            warnings.append(
+                "GPUs were allocated but Prometheus returned no " + ", ".join(missing)
+                + "; check that the GPU exporter is scraped and its metric names are ones postprocess knows."
+            )
+    engine = (aibom.get("inference") or {}).get("serving_engine")
+    if scraped and engine in SERVING_TELEMETRY_QUERIES and not ((aibom["inference"].get("performance") or {}).get("metrics")):
+        warnings.append(
+            f"{engine} is serving but Prometheus returned none of its metrics; check that the "
+            "aibom-vllm-metrics PodMonitor scrapes the pod and the engine's metric names are ones postprocess knows."
+        )
+    if warnings:
+        aibom["warnings"] = warnings
+
     # Metadata
     aibom["_metadata"] = {
-        # Record format version: bump whenever spec.data's shape changes.
-        # Every record before 1.0.0 says 0.1.0, whatever its shape.
-        "aibom_version": "1.0.0",
+        # Record format version: bump whenever spec.data's shape changes
+        # (1.1.0: warnings). Every record before 1.0.0 says 0.1.0.
+        "aibom_version": "1.1.0",
         "generated_at": generated_at,
         "generator": "aibom-webhook postprocess",
         "generator_version": GENERATOR_VERSION,
