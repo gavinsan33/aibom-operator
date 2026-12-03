@@ -57,6 +57,22 @@ The postprocess Job queries Prometheus directly for the AIBOM's summary stats. I
 
 `spec.data.warnings`, from record format 1.1.0, is a list of strings, present only when Prometheus answered but returned nothing for metrics the run should have had: GPU metrics for a pod with GPUs, or the serving engine's metrics for a detected engine. The usual cause is an exporter or engine that renamed its metrics. It's absent from older records and from records with no telemetry at all, where `resource_utilization.note` explains instead.
 
+### Data integrity
+
+`spec.data.data_integrity`, from record format 1.2.0, says how each pod's data from inside the pod fared when the watcher checked its HMAC signature (see [Signing Keys](signing.md)). It maps a pod name to an object with a `discovery`, `storage` and `dataset` key for each source that pod reported, each one of:
+
+- `verified`: the signature matched the namespace's key, and the data is in the AIBOM.
+- `unverified`: there was no key to check against, because the namespace's Secret didn't exist yet or couldn't be read. The data is in the AIBOM unchecked.
+- `dropped`: the signature was missing or didn't match. The data was left out, so that pod's hardware, storage or dataset fields are empty.
+
+```json
+"data_integrity": {
+  "train-0-abcde": {"discovery": "verified", "dataset": "dropped"}
+}
+```
+
+A pod or source that reported nothing isn't listed, and the field is absent when no pod reported anything. It's also absent from older records. Being in `spec.data`, it's covered by the AIBOM's own signature. `verified` has the same limit as the HMAC check itself: it means the data came from something holding the key, which a pod author can arrange.
+
 ### Stored time series
 
 The AIBOM itself holds only summary statistics per metric. A downsampled copy of each metric's time series is stored next to it in an `AIBOMTelemetry` custom resource (`aibomtelemetries.aibom.io`, short name `aibomtel`), so charts keep working after Prometheus's retention window. It is optional: an AIBOM without one has no `spec.data.telemetry_series_ref` and keeps only its summary stats. Neither reader queries Prometheus instead: `oc aibomrun graph` leaves such an AIBOM out with a note, and the console plugin shows no charts for it.

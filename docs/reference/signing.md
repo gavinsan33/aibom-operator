@@ -21,6 +21,8 @@ The keys are kept away from the code running inside a workload's containers, so 
 
 - **Deleting or replacing an AIBOM** isn't something a signature can catch, so it's blocked instead: the `aibom-records` admission policy lets only the postprocess Job write AIBOMs and their telemetry, and changing or deleting one takes that right across the whole cluster. A namespace's own users, admins included, can read them but not remove them, short of deleting the namespace.
 
+Each AIBOM records the result of the HMAC check per pod and source in `spec.data.data_integrity` (`verified`, `unverified` or `dropped`, see [Data integrity](schema.md#data-integrity)), so data that failed or skipped the check shows up in the record, not only in the watcher's log. A dropped source doesn't make the AIBOM's own signature fail: the AIBOM is signed after the drop, over what was kept.
+
 So a valid signature on an AIBOM means the pipeline compiled it and nothing changed it since. It doesn't mean its hardware or dataset sections came from the real discovery container and sidecar if untrusted users can create pods in that namespace. Restrict pod creation in enabled namespaces to people you trust with those claims.
 
 This is a limitation of the design, not something a setting fixes. Anything signed inside a workload pod can be forged by whoever writes that pod's spec. Blocking pods that mount the HMAC Secrets wouldn't be enough: a pod can also share its process namespace with the sidecar or get a debug container attached to it, and the dataset sidecar signs whatever the workload writes to its handoff file, so dataset data needs no key to forge. Data that holds up against pod authors has to come from outside the pod, such as hardware read from node labels.
