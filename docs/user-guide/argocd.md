@@ -58,8 +58,9 @@ None of the Helm workarounds below apply: there's no `platform` or `signing.crea
 What it does need:
 
 - **Rights to install an operator** for the first Application: creating an OperatorGroup and a Subscription in `project-aibom`. Argo CD instances that install operators usually have cluster-admin; OLM itself creates the CRDs, ClusterRoles and webhook, so Argo CD needs no rights on those.
-- **Rights to create `AIBOMWorkloadNamespace` objects** for the others. The operator adds that permission to each namespace's `admin` role, so on OpenShift GitOps labeling a namespace `argocd.argoproj.io/managed-by=<instance>` is enough, since the operator then gives the instance `admin` there. A team's own Argo CD instance with `admin` in its namespaces works the same way.
+- **Rights to create `AIBOMWorkloadNamespace` objects** for the others. The operator adds that permission to each namespace's `admin` role, so on OpenShift GitOps labeling a namespace `argocd.argoproj.io/managed-by=<instance>` is enough, since the OpenShift GitOps operator then gives the instance `admin` there. A team's own Argo CD instance with `admin` in its namespaces works the same way.
 - **Ordering.** The `AIBOMWorkloadNamespace` CRD exists only once OLM has installed the operator, so a namespace Application that syncs first fails its dry run. Keep the opt-ins in separate Applications with `syncPolicy.retry`, or, in a single Application, put them in a later sync wave with the `SkipDryRunOnMissingResource=true` sync option.
+- **Enabling the console plugin.** The **Console plugin** checkbox is on OLM's install page in the console, which a Subscription from Git skips, so the plugin is deployed but not enabled. A cluster-admin enables it once with the command in [Enable the console plugin](olm.md#enable-the-console-plugin). Don't manage the `Console` object in Git for this: other operators add their plugins to the same list.
 - **Automatic install plans.** With `installPlanApproval: Manual`, each upgrade waits for someone to approve its InstallPlan outside Git. Use `Automatic`, or `Manual` with `startingCSV` if you want to choose versions yourself.
 
 To upgrade, OLM follows the Subscription's channel; nothing changes in Git. To remove everything, prune the namespace Applications first, so the operator can opt each namespace out, then the operator's. Pruning the Subscription doesn't uninstall the operator: delete its CSV and the objects OLM leaves behind as described in [Uninstalling](olm.md#uninstalling).
@@ -97,7 +98,7 @@ On OpenShift GitOps that is normally the default `openshift-gitops` instance, an
       --serviceaccount=openshift-gitops:openshift-gitops-argocd-application-controller
     ```
 
-    Then label `project-aibom` and every workload namespace with `argocd.argoproj.io/managed-by=openshift-gitops` before its first sync. The operator then grants the instance admin rights in that namespace. The label can go in the ApplicationSet's `managedNamespaceMetadata` next to `aibom.io/enabled`, but the operator grants the rights only after the namespace exists, so the first sync can fail. Add a `syncPolicy.retry` or sync again.
+    Then label `project-aibom` and every workload namespace with `argocd.argoproj.io/managed-by=openshift-gitops` before its first sync. The OpenShift GitOps operator then grants the instance admin rights in that namespace. The label can go in the ApplicationSet's `managedNamespaceMetadata` next to `aibom.io/enabled`, but the GitOps operator grants the rights only after the namespace exists, so the first sync can fail. Add a `syncPolicy.retry` or sync again.
 
 ### The webhook
 
