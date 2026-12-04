@@ -62,20 +62,20 @@ operator-sdk run bundle quay.io/project-aibom/aibom-operator-bundle:<version> -n
 
 The operator deploys the [AIBOM console plugin](https://gavinsan33.github.io/project-aibom/aibom-console-plugin/), so there's no separate chart to install. Choose **Enable** under **Console plugin** on the install page, or later on the operator's details page (**Console plugin: Disabled** → **Enabled**). The console reloads with the AIBOM views once the plugin's pods are ready.
 
-The **Console plugin** toggle appears only for cluster-admins, since it edits the cluster-wide `Console` operator config. Without it, for example if you can only impersonate `system:admin`, enable the plugin from the command line (add `--as=system:admin` if you need to):
+The **Console plugin** toggle appears only for cluster-admins, since it edits the cluster-wide `Console` operator config. Without it, for example if you can only impersonate `system:admin`, enable the plugin from the command line:
 
 ```bash
-oc get consoles.operator.openshift.io cluster -o json \
+oc get consoles.operator.openshift.io cluster -o json --as=system:admin \
   | jq '.spec.plugins = ((.spec.plugins // []) - ["aibom-console-plugin"] + ["aibom-console-plugin"])' \
-  | oc apply -f -
+  | oc apply -f - --as=system:admin
 ```
 
 and disable it with:
 
 ```bash
-oc get consoles.operator.openshift.io cluster -o json \
+oc get consoles.operator.openshift.io cluster -o json --as=system:admin \
   | jq '.spec.plugins -= ["aibom-console-plugin"]' \
-  | oc apply -f -
+  | oc apply -f - --as=system:admin
 ```
 
 The plugin needs OpenShift 4.22 or later, the console version its SDK targets. On an older cluster the operator doesn't register it, so enabling it has no effect, and it posts a `ConsolePluginUnsupported` warning on the operator's **Events** tab saying so; use `oc aibomrun` or `oc get aiboms` instead. After a cluster upgrade to 4.22 the operator registers it on its next resync, within 10 minutes.
