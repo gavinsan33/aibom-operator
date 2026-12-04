@@ -25,6 +25,12 @@ metadata:
     # Shows the "Console plugin: Enable" choice on the install page.
     console.openshift.io/plugins: '["aibom-console-plugin"]'
     operators.operatorframework.io/internal-objects: '["aiboms.aibom.io","aibomtelemetries.aibom.io"]'
+    # The console's uninstall dialog would otherwise offer to delete every
+    # instance of every owned CRD, AIBOM records included.
+    console.openshift.io/disable-operand-delete: "true"
+    operator.openshift.io/uninstall-message: >-
+      Opt every namespace out first (oc delete aibomworkloadnamespaces --all -A) so the
+      operator can release its finalizers. AIBOM records and the CRDs are kept.
     features.operators.openshift.io/disconnected: "false"
     features.operators.openshift.io/fips-compliant: "false"
     features.operators.openshift.io/proxy-aware: "false"

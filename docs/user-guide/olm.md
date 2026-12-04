@@ -175,7 +175,7 @@ Opt every namespace out first, while the operator is still running, so it can re
 oc delete aibomworkloadnamespaces --all -A
 ```
 
-Disable the console plugin (the operator's details page, **Console plugin** → **Disabled**, or [from the command line](#enable-the-console-plugin)), so the console doesn't keep trying to load it. Then uninstall the operator from the console, or delete its Subscription and CSV. OLM doesn't remove what the operator itself created, so delete those by hand:
+Then uninstall the operator from the console, which also disables the console plugin, or [disable the plugin from the command line](#enable-the-console-plugin) and delete the operator's Subscription and CSV. The console's uninstall dialog doesn't offer to delete the operator's instances, since that would delete every AIBOM record. OLM doesn't remove what the operator itself created, so delete those by hand:
 
 ```bash
 oc delete mutatingwebhookconfiguration aibom-webhook
