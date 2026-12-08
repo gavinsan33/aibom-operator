@@ -11,7 +11,7 @@ The OLM install needs OpenShift, since it relies on the service-ca operator for 
 !!! note "Accounts that can only impersonate a cluster-admin"
     The console installs as your own account, so if you can impersonate `system:admin` but don't hold `cluster-admin` yourself, it fails with `cannot create resource "operatorgroups"`. Use the command-line install below instead, adding `--as=system:admin` to each `oc` command.
 
-As a cluster-admin, in the OpenShift console:
+As a cluster-admin, in the OpenShift console (with screenshots in [Installing from the Console](olm-console.md)):
 
 1. Go to **Operators → OperatorHub** (**Ecosystem → Software Catalog** in newer consoles) and search for **Project AIBOM**.
 2. Click **Install**. Keep the defaults: installation mode **All namespaces on the cluster**, and the suggested namespace `aibom-operator`.
