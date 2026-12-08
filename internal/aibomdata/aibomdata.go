@@ -65,7 +65,7 @@ const (
 	// DatasetSigningKeySecretName is the dataset-data counterpart to
 	// DiscoverySigningKeySecretName, created by the same
 	// aibom-workload-namespace chart. Mounted only into the
-	// aibom-dataset-sidecar container (never the app container, and never
+	// aibom-runtime-sidecar container (never the app container, and never
 	// the discovery init container either) so dataset_sidecar.py can sign
 	// dataset-<pod>.json. Kept as a separate Secret/key from the discovery
 	// one deliberately: this sidecar and the discovery init container are

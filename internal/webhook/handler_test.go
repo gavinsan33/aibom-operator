@@ -712,7 +712,7 @@ func collectContainerVolumeMountPatches(patches []PatchOperation, containerIdx i
 // regression test for #47: the app container must never receive a
 // Kubernetes API token or the k8s_api.py script it would need to use one,
 // since runtime_detector.py no longer talks to the Kubernetes API at all
-// -- the aibom-dataset-sidecar container performs the (signed) ConfigMap
+// -- the aibom-runtime-sidecar container performs the (signed) ConfigMap
 // write instead. This holds regardless of whether the container already
 // had its own default-SA token mounted (automount enabled) or not.
 func TestMutate_AppContainerNeverGetsTokenMountOrK8sAPIScript(t *testing.T) {

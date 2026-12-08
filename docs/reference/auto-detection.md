@@ -47,7 +47,7 @@ flowchart TD
     A3 -- no --> A3X["Not instrumented: strip any workload-supplied<br/>aibom.io/instrumented(-by)"]
 
     AI["Label aibom.io/instrumented=true"] --> AJ["Inject the aibom-discovery init container<br/>GPU claim = pod peak total, shared replicas capped at 1;<br/>placed first if a GPU-holding native sidecar exists"]
-    AI --> AK["Inject aibom-dataset-sidecar (native sidecar)"]
+    AI --> AK["Inject aibom-runtime-sidecar (native sidecar)"]
     AI --> AL["Mount /aibom-hooks, PYTHONPATH=/aibom-hooks<br/>(+ the aibom.io/python-path annotation,<br/>or prepended to an existing PYTHONPATH)"]
     AI --> AM{"KServe pod with pvc:// in<br/>storage-initializer-sourceuri?"}
     AM -- yes --> AM1["Mount the PVC subPath read-only at /mnt/aibom-model<br/>on discovery only (AIBOM_MODEL_DIR)"]

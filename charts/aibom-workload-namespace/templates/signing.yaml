@@ -59,7 +59,7 @@ subjects:
     namespace: {{ .Values.aibomSystemNamespace }}
 ---
 # HMAC-SHA256 key used to sign dataset-<pod-name>.json before it's written
-# to the data ConfigMap by the aibom-dataset-sidecar container, and
+# to the data ConfigMap by the aibom-runtime-sidecar container, and
 # verified by the watcher before that pod's dataset data is trusted enough
 # to merge into the aggregate dataset.json. Deliberately a separate Secret
 # from aibom-discovery-hmac-key above, not a reused key: the sidecar and

@@ -150,9 +150,9 @@ func TestMutate_DatasetSidecar_ExplicitCPUMemoryResources(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	c := findInitContainer(patches, "aibom-dataset-sidecar")
+	c := findInitContainer(patches, "aibom-runtime-sidecar")
 	if c == nil {
-		t.Fatal("aibom-dataset-sidecar init container not found")
+		t.Fatal("aibom-runtime-sidecar init container not found")
 	}
 	assertExplicitResources(t, c,
 		"50m", "64Mi", // requests

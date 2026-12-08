@@ -2766,7 +2766,7 @@ def test_pod_regex_skips_invalid_names_and_escapes_dots():
 
 def test_series_queries_exclude_dataset_sidecar_from_per_container_metrics():
     for name in ("cpu_usage", "memory_usage", "storage_read_throughput", "storage_write_throughput"):
-        assert 'container!="aibom-dataset-sidecar"' in pp.SERIES_QUERIES[name]["query"]
+        assert 'container!~"aibom-(runtime|dataset)-sidecar"' in pp.SERIES_QUERIES[name]["query"]
 
 
 def _series_pods(*names):
@@ -3222,7 +3222,7 @@ def test_stats_queries_are_namespace_scoped(monkeypatch):
 def test_stats_queries_exclude_dataset_sidecar(monkeypatch):
     queries = _substituted(pp.TELEMETRY_QUERIES, monkeypatch)
     for name in ("cpu_usage", "memory_usage", "storage_read_throughput", "storage_write_throughput"):
-        assert 'container!="aibom-dataset-sidecar"' in queries[name], name
+        assert 'container!~"aibom-(runtime|dataset)-sidecar"' in queries[name], name
 
 
 def test_kv_cache_usage_scaled_to_percent_with_pre_rename_fallback():

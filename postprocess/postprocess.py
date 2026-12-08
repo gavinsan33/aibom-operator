@@ -93,8 +93,10 @@ RATE_WINDOW_MS = 5 * 60 * 1000
 
 # Per-container cAdvisor series to count as the workload: not the pause
 # container ("POD"), not the pod-level cgroup (""), and not this project's
-# own injected aibom-dataset-sidecar. Shared by the stats and series queries.
-_WORKLOAD_CONTAINERS = 'container!="POD", container!="", container!="aibom-dataset-sidecar"'
+# own injected sidecar (formerly aibom-dataset-sidecar; pods
+# injected by older webhooks may still be running it). Shared by the stats
+# and series queries.
+_WORKLOAD_CONTAINERS = 'container!="POD", container!="", container!~"aibom-(runtime|dataset)-sidecar"'
 
 # Each query's raw range data points are kept (not just reduced to a single
 # average) so stats -- min/max/p95 and a first/middle/last-third breakdown --
@@ -403,7 +405,7 @@ VLLM_TELEMETRY_QUERIES = SERVING_TELEMETRY_QUERIES["vllm"]
 # stored (bytes, bytes/s, cores...) -- the `unit` field says which -- rather
 # than the display-scaled units resource_utilization uses.
 #
-# aibom-dataset-sidecar is excluded from per-container queries so the series
+# aibom-runtime-sidecar is excluded from per-container queries so the series
 # describe the workload, not this project's own injected container (the same
 # _WORKLOAD_CONTAINERS filter the stats queries use).
 SERIES_QUERIES = {
@@ -2121,7 +2123,8 @@ def _image_digest(image_id):
 
 _NON_WORKLOAD_CONTAINERS = {
     "istio-proxy", "linkerd-proxy", "queue-proxy", "oauth-proxy", "kube-rbac-proxy",
-    "storage-initializer", "aibom-discovery", "aibom-dataset-sidecar",
+    "storage-initializer", "aibom-discovery", "aibom-runtime-sidecar",
+    "aibom-dataset-sidecar",  # the sidecar's old name, on pods injected by older webhooks
 }
 
 

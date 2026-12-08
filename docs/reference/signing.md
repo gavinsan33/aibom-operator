@@ -5,7 +5,7 @@ Three kinds of Secret sign different parts of the pipeline. The workload-namespa
 | Secret | Key field | Signs | Held by |
 |--------|-----------|-------|---------|
 | `aibom-discovery-hmac-key` | `hmac-key` | Hardware and storage data from the `aibom-discovery` init container | The init container only. The watcher reads it to verify. |
-| `aibom-dataset-hmac-key` | `hmac-key` | Dataset data published by the `aibom-dataset-sidecar` | The sidecar only. The watcher reads it to verify. |
+| `aibom-dataset-hmac-key` | `hmac-key` | Dataset data published by the `aibom-runtime-sidecar` | The sidecar only. The watcher reads it to verify. |
 | `aibom-compiled-signing-key-<namespace>`, in the webhook's namespace | `ed25519-key` | The compiled AIBOM's `spec.data` for that namespace | The `aibom-postprocess` Job only |
 
 The two HMAC keys are shared secrets between the webhook's own components. The Ed25519 key is asymmetric so that `oc aibomrun` and anyone holding an archived AIBOM can verify a signature without being able to forge one. Its public half is embedded in each AIBOM (`spec.signaturePublicKey`) and published in the `aibom-compiled-signing-public-key` ConfigMap, the cluster-side anchor that `oc aibomrun describe` cross-checks. The `oc aibomrun describe` page in the CLI docs lists each result it can report.

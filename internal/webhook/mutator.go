@@ -515,7 +515,7 @@ func (m *Mutator) buildDiscoveryInitContainer(pod *corev1.Pod) corev1.Container 
 // taking the address of a typed constant directly.
 var containerRestartPolicyAlways = corev1.ContainerRestartPolicyAlways
 
-// buildDatasetSidecarContainer builds the aibom-dataset-sidecar container
+// buildDatasetSidecarContainer builds the aibom-runtime-sidecar container
 // (dataset_sidecar.py, see #47): a Kubernetes native sidecar (an init
 // container with RestartPolicy: Always), which the kubelet starts without
 // blocking the rest of the pod on it completing, keeps running for the
@@ -559,7 +559,7 @@ func (m *Mutator) buildDatasetSidecarContainer(pod *corev1.Pod) corev1.Container
 	}
 
 	return corev1.Container{
-		Name:          "aibom-dataset-sidecar",
+		Name:          "aibom-runtime-sidecar",
 		Image:         m.DatasetSidecarImage,
 		RestartPolicy: &containerRestartPolicyAlways,
 		Command:       []string{"/bin/bash", "-c"},
@@ -577,7 +577,7 @@ func (m *Mutator) buildDatasetSidecarContainer(pod *corev1.Pod) corev1.Container
 			"if [ -s /scripts/dataset_sidecar.py ]; then " +
 				"exec python3 /scripts/dataset_sidecar.py; " +
 				"else " +
-				"echo 'aibom-dataset-sidecar: dataset_sidecar.py not configured for this namespace yet, idling' >&2; " +
+				"echo 'aibom-runtime-sidecar: dataset_sidecar.py not configured for this namespace yet, idling' >&2; " +
 				"exec sleep infinity; " +
 				"fi",
 		},
@@ -690,7 +690,7 @@ func (m *Mutator) buildDatasetDetectorPatches(pod *corev1.Pod, containerIdx int)
 	// while sitecustomize is still imported in all of those. The detector
 	// runs any sitecustomize.py it shadows (#106). No k8s_api.py mount here
 	// anymore -- runtime_detector.py no longer talks to the Kubernetes API
-	// at all (see #47); the aibom-dataset-sidecar container reads this same
+	// at all (see #47); the aibom-runtime-sidecar container reads this same
 	// aibom-data volume and performs the actual (signed) ConfigMap write
 	// instead.
 	mounts := []corev1.VolumeMount{
@@ -876,7 +876,7 @@ func discoverySigningKeyVolumeMount() corev1.VolumeMount {
 // buildDatasetSigningKeyVolume mirrors buildDiscoverySigningKeyVolume for
 // the separate dataset-signing key (see aibomdata.DatasetSigningKeySecretName
 // for why it's a distinct Secret from the discovery one). Mounted only into
-// the aibom-dataset-sidecar container -- never the app container, and never
+// the aibom-runtime-sidecar container -- never the app container, and never
 // the discovery init container either. Optional for the same reason as the
 // discovery key: a namespace whose chart install predates this key's
 // addition to signing.yaml simply has no such Secret, and
