@@ -13,6 +13,7 @@ exclude_docs: requirements.txt
 
 markdown_extensions:
   - admonition
+  - attr_list
   - tables
   - toc:
       permalink: true
@@ -26,9 +27,11 @@ nav:
   - Home: index.md
   - User Guide:
       - Getting Started: user-guide/getting-started.md
-      - Installing with OLM: user-guide/olm.md
-      - Installing with Helm: user-guide/helm.md
-      - Installing with Argo CD: user-guide/argocd.md
+      - Installing:
+          - From the Console: user-guide/olm-console.md
+          - With OLM: user-guide/olm.md
+          - With Helm: user-guide/helm.md
+          - With Argo CD: user-guide/argocd.md
       - Annotations: user-guide/annotations.md
       - Troubleshooting: user-guide/troubleshooting.md
   - Reference:
