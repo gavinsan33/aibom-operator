@@ -49,7 +49,7 @@ The webhook always fails open (`failurePolicy: Ignore`): if the service is down 
 
 ### OpenShift
 
-Install **Project AIBOM** from **Operators → OperatorHub** in the console (**Ecosystem → Software Catalog** in newer consoles) with the defaults (suggested namespace `project-aibom`). That enables no namespaces: each one is opted in by one of its admins:
+Install **Project AIBOM** from **Operators → OperatorHub** in the console (**Ecosystem → Software Catalog** in newer consoles) with the defaults (suggested namespace `aibom-operator`). That enables no namespaces: each one is opted in by one of its admins:
 
 ```bash
 # 1. Enable a namespace
@@ -73,7 +73,7 @@ The operator keeps each enabled namespace in step with its version, so there's n
 ```bash
 # 1. Install the webhook
 helm upgrade --install aibom-webhook oci://quay.io/project-aibom/aibom-webhook \
-  -n project-aibom --create-namespace \
+  -n aibom-operator --create-namespace \
   --set prometheus.url=<prometheus-url>
 
 # 2. Enable a workload namespace (it must already exist)

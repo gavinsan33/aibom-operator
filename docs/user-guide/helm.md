@@ -15,7 +15,7 @@ Both charts are published as OCI artifacts, so no checkout of this repository is
 
 ```bash
 helm upgrade --install aibom-webhook oci://quay.io/project-aibom/aibom-webhook \
-  -n project-aibom --create-namespace --kube-as-user=system:admin
+  -n aibom-operator --create-namespace --kube-as-user=system:admin
 ```
 
 The chart installs cluster-scoped RBAC, which a namespace-scoped admin cannot grant themselves, so run it as a cluster-admin. The commands here use `--kube-as-user=system:admin` to do that by impersonation, which needs impersonation rights and so won't work on managed clusters such as ROSA or ARO. There, log in as a cluster-admin user and drop `--kube-as-user=system:admin` from the `helm` commands and `--as=system:admin` from the `oc` commands.
@@ -40,7 +40,7 @@ The commands on this page use `oc`. `kubectl` takes the same arguments. Other di
 
 ```bash
 helm upgrade --install aibom-webhook oci://quay.io/project-aibom/aibom-webhook \
-  -n project-aibom --create-namespace \
+  -n aibom-operator --create-namespace \
   --set prometheus.url=http://prometheus-operated.monitoring.svc:9090
 kubectl label namespace <namespace> aibom.io/enabled=true --overwrite
 helm upgrade --install aibom-ns-<namespace> oci://quay.io/project-aibom/aibom-workload-namespace \
@@ -51,7 +51,7 @@ From a checkout, set `AIBOM_PLATFORM=kubernetes` and the `just` recipes use `kub
 
 ## Enable a workload namespace
 
-Each namespace that runs instrumented workloads needs the `aibom.io/enabled` label, on OpenShift image pull access to the webhook's namespace (`project-aibom`), the `aibom-scripts` ConfigMap, and RBAC that lets workload pods and the postprocess Job write their data through the Kubernetes API. The namespace must already exist.
+Each namespace that runs instrumented workloads needs the `aibom.io/enabled` label, on OpenShift image pull access to the webhook's namespace (`aibom-operator`), the `aibom-scripts` ConfigMap, and RBAC that lets workload pods and the postprocess Job write their data through the Kubernetes API. The namespace must already exist.
 
 ```bash
 oc label namespace <namespace> aibom.io/enabled=true --overwrite
@@ -75,7 +75,7 @@ Uninstall in reverse order, namespace first and then the webhook:
 ```bash
 oc label namespace <namespace> aibom.io/enabled- --as=system:admin
 helm uninstall aibom-ns-<namespace> -n <namespace> --kube-as-user=system:admin
-helm uninstall aibom-webhook -n project-aibom --kube-as-user=system:admin
+helm uninstall aibom-webhook -n aibom-operator --kube-as-user=system:admin
 ```
 
 The `AIBOM` and `AIBOMTelemetry` CRDs and any existing AIBOM resources are left in place.

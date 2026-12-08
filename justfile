@@ -5,8 +5,8 @@ default:
 binary_name := "webhook-server"
 # The only place aibom-webhook's namespace is configured — the chart itself has no
 # separate namespace value, it always installs into the release namespace passed here.
-# Override with `just --set webhook_namespace <ns> <recipe>` if it's ever not project-aibom.
-webhook_namespace := "project-aibom"
+# Override with `just --set webhook_namespace <ns> <recipe>` if it's ever not aibom-operator.
+webhook_namespace := "aibom-operator"
 # quay.io org/user that deploy/deploy-local/chart-push push to and pull from by default.
 # Override per-invocation with --repo=<repo>, or with `just --set default_repo <repo> <recipe>`.
 default_repo := "quay.io/project-aibom"
@@ -650,7 +650,7 @@ chart-push *args:
 # CSV, validates it, and builds the bundle image <repo>/aibom-operator-bundle.
 # Without --version it's the dev build, pointing at the :latest images CI builds
 # from main. --push pushes the image; to try it on a cluster, then run
-# `operator-sdk run bundle <repo>/aibom-operator-bundle:<tag> -n project-aibom`.
+# `operator-sdk run bundle <repo>/aibom-operator-bundle:<tag> -n aibom-operator`.
 # Needs operator-sdk and podman or docker.
 # Usage: just bundle [--version=X.Y.Z] [--repo=<repo>] [--out=<dir>] [--push]
 [group('olm')]

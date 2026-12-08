@@ -14,34 +14,34 @@ The OLM install needs OpenShift, since it relies on the service-ca operator for 
 As a cluster-admin, in the OpenShift console:
 
 1. Go to **Operators → OperatorHub** (**Ecosystem → Software Catalog** in newer consoles) and search for **Project AIBOM**.
-2. Click **Install**. Keep the defaults: installation mode **All namespaces on the cluster**, and the suggested namespace `project-aibom`.
+2. Click **Install**. Keep the defaults: installation mode **All namespaces on the cluster**, and the suggested namespace `aibom-operator`.
 3. Wait until **Operators → Installed Operators** (**Ecosystem → Installed Operators** in newer consoles) shows the operator as **Succeeded**.
 
 Or from the command line:
 
 ```bash
-oc create namespace project-aibom
+oc create namespace aibom-operator
 oc apply -f - <<'YAML'
 apiVersion: operators.coreos.com/v1
 kind: OperatorGroup
 metadata:
   name: aibom-operator
-  namespace: project-aibom
+  namespace: aibom-operator
 spec: {}   # All namespaces mode: watches every namespace, enables none
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
   name: aibom-operator
-  namespace: project-aibom
+  namespace: aibom-operator
 spec:
   name: aibom-operator
   channel: alpha
   source: community-operators
   sourceNamespace: openshift-marketplace
 YAML
-oc get csv -n project-aibom -w   # until PHASE is Succeeded
-oc get deployments -n project-aibom   # aibom-webhook, aibom-operator and aibom-console-plugin
+oc get csv -n aibom-operator -w   # until PHASE is Succeeded
+oc get deployments -n aibom-operator   # aibom-webhook, aibom-operator and aibom-console-plugin
 ```
 
 !!! note "Installing enables no namespaces"
@@ -54,8 +54,8 @@ To manage the operator and the namespace opt-ins from Git, see [Installing with 
 To try a release still under review, or a build from `just bundle --push`, install its bundle image with [`operator-sdk`](https://sdk.operatorframework.io/docs/installation/), which creates a temporary catalog, OperatorGroup and Subscription:
 
 ```bash
-oc create namespace project-aibom
-operator-sdk run bundle quay.io/project-aibom/aibom-operator-bundle:<version> -n project-aibom
+oc create namespace aibom-operator
+operator-sdk run bundle quay.io/project-aibom/aibom-operator-bundle:<version> -n aibom-operator
 ```
 
 ## Enable the console plugin
@@ -108,7 +108,7 @@ oc get aibomns -n team-a
 
 The signing keys aren't created up front: the webhook creates any missing key when it admits the namespace's first instrumented pod, and never replaces one after that. See [Signing Keys](../reference/signing.md).
 
-The operator's own namespace (`project-aibom`) can't be enabled: an `AIBOMWorkloadNamespace` there stays `Ready=False`, since the webhook's postprocess Jobs run there.
+The operator's own namespace (`aibom-operator`) can't be enabled: an `AIBOMWorkloadNamespace` there stays `Ready=False`, since the webhook's postprocess Jobs run there.
 
 Only namespace admins can create, change or delete an `AIBOMWorkloadNamespace`, since opting in or out changes who can do what in the namespace: the operator creates RoleBindings there. An admission policy (`aibom-workload-namespaces`) checks that the requester can create RoleBindings in the namespace, which `admin` can and `edit` can't, so it holds even though OLM gives `edit` write access to the CRD. Anyone with `view` can see it.
 
@@ -125,7 +125,7 @@ Besides each opted-in namespace's objects, the operator creates these, since an 
 - the `aibom-webhook` MutatingWebhookConfiguration;
 - the `aibom-records` and `aibom-workload-namespaces` admission policies and their bindings;
 - the `aibom-postprocess-monitoring-view` ClusterRoleBinding, which lets postprocess Jobs query Prometheus;
-- the `aibom-webhook` RoleBinding and the `aibom-webhook-admission` NetworkPolicy in `project-aibom`;
+- the `aibom-webhook` RoleBinding and the `aibom-webhook-admission` NetworkPolicy in `aibom-operator`;
 - the `aibom-console-plugin` ConsolePlugin and its `aibom-console-plugin-console-ingress` NetworkPolicy, on OpenShift 4.22 or later unless the plugin is turned off.
 
 It applies all of them at startup and again every 10 minutes, along with every enabled namespace's objects. It doesn't watch them, so a manual edit lasts until the next pass and is then undone; change them through the [configuration](#configuration) below instead. Creating or deleting an `AIBOMWorkloadNamespace` takes effect straight away.
@@ -181,8 +181,8 @@ Then uninstall the operator from the console, which also disables the console pl
 oc delete mutatingwebhookconfiguration aibom-webhook
 oc delete clusterrolebinding aibom-postprocess-monitoring-view
 oc delete consoleplugin aibom-console-plugin
-oc delete networkpolicy aibom-webhook-admission aibom-console-plugin-console-ingress -n project-aibom
-oc delete rolebinding aibom-webhook -n project-aibom
+oc delete networkpolicy aibom-webhook-admission aibom-console-plugin-console-ingress -n aibom-operator
+oc delete rolebinding aibom-webhook -n aibom-operator
 oc delete validatingadmissionpolicybinding aibom-records aibom-workload-namespaces
 oc delete validatingadmissionpolicy aibom-records aibom-workload-namespaces
 ```

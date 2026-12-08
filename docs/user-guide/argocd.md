@@ -15,20 +15,20 @@ The operator's Application installs it through OLM:
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: project-aibom
+  name: aibom-operator
 ---
 apiVersion: operators.coreos.com/v1
 kind: OperatorGroup
 metadata:
   name: aibom-operator
-  namespace: project-aibom
+  namespace: aibom-operator
 spec: {}   # All namespaces mode: watches every namespace, enables none
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
   name: aibom-operator
-  namespace: project-aibom
+  namespace: aibom-operator
 spec:
   name: aibom-operator
   channel: alpha
@@ -57,7 +57,7 @@ None of the Helm workarounds below apply: there's no `platform` or `signing.crea
 
 What it does need:
 
-- **Rights to install an operator** for the first Application: creating an OperatorGroup and a Subscription in `project-aibom`. Argo CD instances that install operators usually have cluster-admin; OLM itself creates the CRDs, ClusterRoles and webhook, so Argo CD needs no rights on those.
+- **Rights to install an operator** for the first Application: creating an OperatorGroup and a Subscription in `aibom-operator`. Argo CD instances that install operators usually have cluster-admin; OLM itself creates the CRDs, ClusterRoles and webhook, so Argo CD needs no rights on those.
 - **Rights to create `AIBOMWorkloadNamespace` objects** for the others. The operator adds that permission to each namespace's `admin` role, so on OpenShift GitOps labeling a namespace `argocd.argoproj.io/managed-by=<instance>` is enough, since the OpenShift GitOps operator then gives the instance `admin` there. A team's own Argo CD instance with `admin` in its namespaces works the same way.
 - **Ordering.** The `AIBOMWorkloadNamespace` CRD exists only once OLM has installed the operator, so a namespace Application that syncs first fails its dry run. Keep the opt-ins in separate Applications with `syncPolicy.retry`, or, in a single Application, put them in a later sync wave with the `SkipDryRunOnMissingResource=true` sync option.
 - **Enabling the console plugin.** The **Console plugin** checkbox is on OLM's install page in the console, which a Subscription from Git skips, so the plugin is deployed but not enabled. A cluster-admin enables it once with the command in [Enable the console plugin](olm.md#enable-the-console-plugin). Don't manage the `Console` object in Git for this: other operators add their plugins to the same list.
@@ -76,7 +76,7 @@ Nothing secret goes into Git: the webhook generates the HMAC keys, and the watch
 
 ### Permissions
 
-The webhook chart creates CRDs, ClusterRoles, ClusterRoleBindings and a MutatingWebhookConfiguration, and the namespace chart creates a RoleBinding in the webhook's namespace. The Argo CD instance that syncs them needs rights to create all of these, plus the Deployments, Jobs, Services, ServiceAccounts, ImageStreams, PodMonitors and NetworkPolicies the charts put in `project-aibom` and each workload namespace.
+The webhook chart creates CRDs, ClusterRoles, ClusterRoleBindings and a MutatingWebhookConfiguration, and the namespace chart creates a RoleBinding in the webhook's namespace. The Argo CD instance that syncs them needs rights to create all of these, plus the Deployments, Jobs, Services, ServiceAccounts, ImageStreams, PodMonitors and NetworkPolicies the charts put in `aibom-operator` and each workload namespace.
 
 On OpenShift GitOps that is normally the default `openshift-gitops` instance, and out of the box it can't sync either chart. Its controller can create RBAC objects, Namespaces and ConfigMaps, but not CRDs or MutatingWebhookConfigurations, and it has no other rights in a namespace unless that namespace is labeled as managed by it. Grant one of:
 
@@ -98,7 +98,7 @@ On OpenShift GitOps that is normally the default `openshift-gitops` instance, an
       --serviceaccount=openshift-gitops:openshift-gitops-argocd-application-controller
     ```
 
-    Then label `project-aibom` and every workload namespace with `argocd.argoproj.io/managed-by=openshift-gitops` before its first sync. The OpenShift GitOps operator then grants the instance admin rights in that namespace. The label can go in the ApplicationSet's `managedNamespaceMetadata` next to `aibom.io/enabled`, but the GitOps operator grants the rights only after the namespace exists, so the first sync can fail. Add a `syncPolicy.retry` or sync again.
+    Then label `aibom-operator` and every workload namespace with `argocd.argoproj.io/managed-by=openshift-gitops` before its first sync. The OpenShift GitOps operator then grants the instance admin rights in that namespace. The label can go in the ApplicationSet's `managedNamespaceMetadata` next to `aibom.io/enabled`, but the GitOps operator grants the rights only after the namespace exists, so the first sync can fail. Add a `syncPolicy.retry` or sync again.
 
 ### The webhook
 
@@ -119,7 +119,7 @@ spec:
         platform: openshift
   destination:
     server: https://kubernetes.default.svc
-    namespace: project-aibom
+    namespace: aibom-operator
   syncPolicy:
     automated:
       prune: true
@@ -174,7 +174,7 @@ spec:
             aibom.io/enabled: "true"
 ```
 
-`managedNamespaceMetadata` adds the `aibom.io/enabled` label, which plain Helm can't. It applies only when Argo CD creates the namespace (`CreateNamespace=true`); label an existing namespace yourself or manage the Namespace object in Git. Set `aibomSystemNamespace` if the webhook isn't in `project-aibom`, and `vllmMetrics.enabled: false` on a cluster without the Prometheus Operator.
+`managedNamespaceMetadata` adds the `aibom.io/enabled` label, which plain Helm can't. It applies only when Argo CD creates the namespace (`CreateNamespace=true`); label an existing namespace yourself or manage the Namespace object in Git. Set `aibomSystemNamespace` if the webhook isn't in `aibom-operator`, and `vllmMetrics.enabled: false` on a cluster without the Prometheus Operator.
 
 Keep `targetRevision` the same as the webhook's. A namespace that syncs before the webhook exists binds Roles to a ServiceAccount that isn't there yet, which starts working once the webhook syncs.
 
@@ -188,7 +188,7 @@ Delete the namespace Applications first, then the webhook's. The webhook chart's
 
 ```bash
 helm template aibom-webhook oci://quay.io/project-aibom/aibom-webhook --version <version> \
-  -n project-aibom --set platform=openshift \
+  -n aibom-operator --set platform=openshift \
   --show-only templates/finalizer-cleanup-hook.yaml | oc apply -f -
 ```
 

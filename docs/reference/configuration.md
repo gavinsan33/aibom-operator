@@ -56,7 +56,7 @@ Set chart values with `--set key=value` or `-f values.yaml` on `helm upgrade --i
 | Value | Default | Description |
 |-------|---------|-------------|
 | `platform` | `auto` | As in the webhook chart. On OpenShift this chart also creates the image-puller RoleBinding. |
-| `aibomSystemNamespace` | `project-aibom` | The namespace the webhook chart was installed into. The Roles that let its watcher and the `aibom-postprocess` ServiceAccount act in this namespace are bound to ServiceAccounts there, and on OpenShift the image-puller RoleBinding is created there. |
+| `aibomSystemNamespace` | `aibom-operator` | The namespace the webhook chart was installed into. The Roles that let its watcher and the `aibom-postprocess` ServiceAccount act in this namespace are bound to ServiceAccounts there, and on OpenShift the image-puller RoleBinding is created there. |
 | `vllmMetrics.enabled` | `true` | Adds the `aibom-vllm-metrics` `PodMonitor`, which scrapes `/metrics` on instrumented pods at each serving engine's default port (vLLM 8000, and 8200 behind llm-d's routing sidecar; TGI 80 and 8080; SGLang 30000; LMDeploy 23333). Needs the Prometheus Operator CRDs, or the install fails. Set `false` without them. Inference metrics also need the webhook chart's `monitoringAccess.enabled`. |
 | `signing.createKeys` | `true` | Generates the discovery and dataset HMAC key Secrets. Set `false` for offline renders such as Argo CD, which would replace them on every sync; the webhook then creates any missing key at pod admission. |
 | `scripts.generateSnapshot`, `.runtimeDetector`, `.k8sApi`, `.datasetSidecar` | `""` | Only for installing from a checkout, where `--set-file` reads the scripts from `scripts/aibom-scripts/`. Leave unset for an OCI install, which embeds them. |

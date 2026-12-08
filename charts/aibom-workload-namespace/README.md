@@ -6,7 +6,7 @@ It creates the `aibom-scripts` ConfigMap that instrumented pods run, the HMAC ke
 
 Full documentation: https://gavinsan33.github.io/project-aibom/
 
-**Prerequisite: label the namespace first.** Run `oc label namespace <namespace> aibom.io/enabled=true` before installing, including from the OpenShift console, which can't add the label itself. Without it the webhook would ignore the namespace's pods, so a first install refuses and prints the command. It also refuses if the webhook chart isn't installed yet, or if `aibomSystemNamespace` doesn't name the webhook's namespace (`project-aibom` by default); the error says what to set it to.
+**Prerequisite: label the namespace first.** Run `oc label namespace <namespace> aibom.io/enabled=true` before installing, including from the OpenShift console, which can't add the label itself. Without it the webhook would ignore the namespace's pods, so a first install refuses and prints the command. It also refuses if the webhook chart isn't installed yet, or if `aibomSystemNamespace` doesn't name the webhook's namespace (`aibom-operator` by default); the error says what to set it to.
 
 ## Install
 
@@ -18,7 +18,7 @@ helm upgrade --install aibom-ns-<namespace> oci://quay.io/project-aibom/aibom-wo
   -n <namespace> --version <version>
 ```
 
-- Set `aibomSystemNamespace` if the webhook chart isn't in `project-aibom`.
+- Set `aibomSystemNamespace` if the webhook chart isn't in `aibom-operator`.
 - Set `vllmMetrics.enabled=false` on a cluster without the Prometheus Operator, or the install fails on the PodMonitor.
 - When rendering offline (Argo CD, `helm template`), set `platform` and `signing.createKeys=false`. The chart can't see the existing HMAC keys then and would replace them on every sync. With it off, the webhook creates any missing key when it admits the namespace's first instrumented pod.
 
