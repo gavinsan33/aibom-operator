@@ -45,7 +45,7 @@ func newOperatorWithDynamic(t *testing.T, dynObjs []runtime.Object, kubeObjs ...
 		csvGVR:            "ClusterServiceVersionList",
 		consolePluginGVR:  "ConsolePluginList",
 	}, dynObjs...)
-	return &Operator{Kube: fake.NewClientset(kubeObjs...), Dynamic: dyn, SystemNamespace: "project-aibom"}
+	return &Operator{Kube: fake.NewClientset(kubeObjs...), Dynamic: dyn, SystemNamespace: "aibom-operator"}
 }
 
 func get(t *testing.T, o *Operator) *unstructured.Unstructured {
@@ -103,7 +103,7 @@ func TestReconcileEnablesNamespace(t *testing.T) {
 			t.Errorf("RoleBinding %s roleRef = %v", b.Name, rb.RoleRef)
 		}
 		s := rb.Subjects[0]
-		if b.SubjectSA != "" && (s.Name != b.SubjectSA || s.Namespace != "project-aibom") {
+		if b.SubjectSA != "" && (s.Name != b.SubjectSA || s.Namespace != "aibom-operator") {
 			t.Errorf("RoleBinding %s subject = %v", b.Name, s)
 		}
 		if b.SubjectSA == "" && s.Name != "system:serviceaccounts:"+testNS {
@@ -202,11 +202,11 @@ func TestBootstrapRegistersWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := mwc.Webhooks[0]
-	if w.Name != "aibom-webhook.project-aibom.svc" || w.ClientConfig.Service.Namespace != "project-aibom" ||
+	if w.Name != "aibom-webhook.aibom-operator.svc" || w.ClientConfig.Service.Namespace != "aibom-operator" ||
 		w.NamespaceSelector.MatchLabels[enabledLabel] != "true" || len(w.Rules) != 3 {
 		t.Errorf("unexpected webhook: %+v", w)
 	}
-	if _, err := o.Kube.NetworkingV1().NetworkPolicies("project-aibom").Get(ctx, "aibom-webhook-admission", metav1.GetOptions{}); err != nil {
+	if _, err := o.Kube.NetworkingV1().NetworkPolicies("aibom-operator").Get(ctx, "aibom-webhook-admission", metav1.GetOptions{}); err != nil {
 		t.Error(err)
 	}
 	if _, err := o.Kube.RbacV1().ClusterRoleBindings().Get(ctx, monitoringBinding, metav1.GetOptions{}); err != nil {
@@ -221,11 +221,11 @@ func TestBootstrapRegistersWebhook(t *testing.T) {
 			t.Errorf("binding %s: %v %+v", name, err, b)
 		}
 	}
-	rb, err := o.Kube.RbacV1().RoleBindings("project-aibom").Get(ctx, webhookName, metav1.GetOptions{})
+	rb, err := o.Kube.RbacV1().RoleBindings("aibom-operator").Get(ctx, webhookName, metav1.GetOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rb.RoleRef.Name != SystemClusterRole || rb.Subjects[0].Name != webhookSA || rb.Subjects[0].Namespace != "project-aibom" {
+	if rb.RoleRef.Name != SystemClusterRole || rb.Subjects[0].Name != webhookSA || rb.Subjects[0].Namespace != "aibom-operator" {
 		t.Errorf("unexpected system RoleBinding: %+v", rb)
 	}
 }
@@ -233,25 +233,25 @@ func TestBootstrapRegistersWebhook(t *testing.T) {
 func TestSystemNamespaceIsNeverEnabled(t *testing.T) {
 	ctx := context.Background()
 	cr := newCR(map[string]any{})
-	cr.SetNamespace("project-aibom")
-	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "project-aibom"}}
+	cr.SetNamespace("aibom-operator")
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "aibom-operator"}}
 	o := newOperatorWithDynamic(t, []runtime.Object{cr}, ns)
-	got, err := o.Dynamic.Resource(GVR).Namespace("project-aibom").Get(ctx, CRName, metav1.GetOptions{})
+	got, err := o.Dynamic.Resource(GVR).Namespace("aibom-operator").Get(ctx, CRName, metav1.GetOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := o.Reconcile(ctx, got); err != nil {
 		t.Fatal(err)
 	}
-	got, _ = o.Dynamic.Resource(GVR).Namespace("project-aibom").Get(ctx, CRName, metav1.GetOptions{})
+	got, _ = o.Dynamic.Resource(GVR).Namespace("aibom-operator").Get(ctx, CRName, metav1.GetOptions{})
 	conditions, _, _ := unstructured.NestedSlice(got.Object, "status", "conditions")
 	if len(conditions) != 1 || conditions[0].(map[string]any)["reason"] != "SystemNamespace" {
 		t.Errorf("conditions = %v, want Ready=False SystemNamespace", conditions)
 	}
-	if n, _ := o.Kube.CoreV1().Namespaces().Get(ctx, "project-aibom", metav1.GetOptions{}); n.Labels[enabledLabel] != "" {
+	if n, _ := o.Kube.CoreV1().Namespaces().Get(ctx, "aibom-operator", metav1.GetOptions{}); n.Labels[enabledLabel] != "" {
 		t.Errorf("system namespace was labeled: %v", n.Labels)
 	}
-	if rbs, _ := o.Kube.RbacV1().RoleBindings("project-aibom").List(ctx, metav1.ListOptions{}); len(rbs.Items) != 0 {
+	if rbs, _ := o.Kube.RbacV1().RoleBindings("aibom-operator").List(ctx, metav1.ListOptions{}); len(rbs.Items) != 0 {
 		t.Errorf("RoleBindings created in the system namespace: %d", len(rbs.Items))
 	}
 }
@@ -319,9 +319,9 @@ func TestConsolePluginSkippedOnOldConsole(t *testing.T) {
 	t.Setenv("OPERATOR_CONDITION_NAME", "aibom-operator.v1.2.3")
 	csv := &unstructured.Unstructured{Object: map[string]any{
 		"apiVersion": "operators.coreos.com/v1alpha1", "kind": "ClusterServiceVersion",
-		"metadata": map[string]any{"name": "aibom-operator.v1.2.3", "namespace": "project-aibom", "uid": "csv-uid"},
+		"metadata": map[string]any{"name": "aibom-operator.v1.2.3", "namespace": "aibom-operator", "uid": "csv-uid"},
 	}}
-	np := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: ConsolePluginName + "-console-ingress", Namespace: "project-aibom"}}
+	np := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: ConsolePluginName + "-console-ingress", Namespace: "aibom-operator"}}
 	o := newOperatorWithDynamic(t, []runtime.Object{newCR(map[string]any{}), clusterVersion("4.21.9"), existingConsolePlugin(), csv}, np)
 	applied := captureConsolePluginApply(t, o)
 	for range 2 { // a resync mustn't post the warning again
@@ -335,10 +335,10 @@ func TestConsolePluginSkippedOnOldConsole(t *testing.T) {
 	if _, err := o.Dynamic.Resource(consolePluginGVR).Get(ctx, ConsolePluginName, metav1.GetOptions{}); err == nil {
 		t.Error("an earlier ConsolePlugin wasn't removed")
 	}
-	if _, err := o.Kube.NetworkingV1().NetworkPolicies("project-aibom").Get(ctx, ConsolePluginName+"-console-ingress", metav1.GetOptions{}); err == nil {
+	if _, err := o.Kube.NetworkingV1().NetworkPolicies("aibom-operator").Get(ctx, ConsolePluginName+"-console-ingress", metav1.GetOptions{}); err == nil {
 		t.Error("the plugin's NetworkPolicy wasn't removed")
 	}
-	events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{})
+	events, _ := o.Kube.CoreV1().Events("aibom-operator").List(ctx, metav1.ListOptions{})
 	if len(events.Items) != 1 {
 		t.Fatalf("want one warning event, got %d", len(events.Items))
 	}
@@ -363,7 +363,7 @@ func TestConsolePluginTurnedOff(t *testing.T) {
 	if _, err := o.Dynamic.Resource(consolePluginGVR).Get(ctx, ConsolePluginName, metav1.GetOptions{}); err == nil {
 		t.Error("an earlier ConsolePlugin wasn't removed")
 	}
-	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
+	if events, _ := o.Kube.CoreV1().Events("aibom-operator").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
 		t.Errorf("turning it off on purpose shouldn't warn, got %d events", len(events.Items))
 	}
 }
@@ -387,10 +387,10 @@ func TestBootstrapRegistersConsolePlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc, _, _ := unstructured.NestedMap(*applied, "spec", "backend", "service")
-	if svc["name"] != ConsolePluginName || svc["namespace"] != "project-aibom" || svc["port"] != float64(consolePluginPort) {
+	if svc["name"] != ConsolePluginName || svc["namespace"] != "aibom-operator" || svc["port"] != float64(consolePluginPort) {
 		t.Errorf("unexpected ConsolePlugin backend: %+v", svc)
 	}
-	if _, err := o.Kube.NetworkingV1().NetworkPolicies("project-aibom").Get(ctx, ConsolePluginName+"-console-ingress", metav1.GetOptions{}); err != nil {
+	if _, err := o.Kube.NetworkingV1().NetworkPolicies("aibom-operator").Get(ctx, ConsolePluginName+"-console-ingress", metav1.GetOptions{}); err != nil {
 		t.Error(err)
 	}
 }
@@ -404,7 +404,7 @@ func TestConsolePluginLeftAloneWithoutAVersion(t *testing.T) {
 	if _, err := o.Dynamic.Resource(consolePluginGVR).Get(ctx, ConsolePluginName, metav1.GetOptions{}); err != nil {
 		t.Error("a ConsolePlugin was removed while the OpenShift version was unknown")
 	}
-	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
+	if events, _ := o.Kube.CoreV1().Events("aibom-operator").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
 		t.Errorf("warned about an unknown version: %d events", len(events.Items))
 	}
 }
@@ -418,20 +418,20 @@ func TestConsolePluginWarningRetried(t *testing.T) {
 	if err := o.bootstrap(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
+	if events, _ := o.Kube.CoreV1().Events("aibom-operator").List(ctx, metav1.ListOptions{}); len(events.Items) != 0 {
 		t.Fatalf("posted an event with no CSV to attach it to")
 	}
 	csv := &unstructured.Unstructured{Object: map[string]any{
 		"apiVersion": "operators.coreos.com/v1alpha1", "kind": "ClusterServiceVersion",
-		"metadata": map[string]any{"name": "aibom-operator.v1.2.3", "namespace": "project-aibom", "uid": "csv-uid"},
+		"metadata": map[string]any{"name": "aibom-operator.v1.2.3", "namespace": "aibom-operator", "uid": "csv-uid"},
 	}}
-	if _, err := o.Dynamic.Resource(csvGVR).Namespace("project-aibom").Create(ctx, csv, metav1.CreateOptions{}); err != nil {
+	if _, err := o.Dynamic.Resource(csvGVR).Namespace("aibom-operator").Create(ctx, csv, metav1.CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := o.bootstrap(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if events, _ := o.Kube.CoreV1().Events("project-aibom").List(ctx, metav1.ListOptions{}); len(events.Items) != 1 {
+	if events, _ := o.Kube.CoreV1().Events("aibom-operator").List(ctx, metav1.ListOptions{}); len(events.Items) != 1 {
 		t.Errorf("want the warning posted on the retry, got %d events", len(events.Items))
 	}
 }

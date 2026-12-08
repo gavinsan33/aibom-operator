@@ -61,7 +61,7 @@ The webhook always fails open (`failurePolicy: Ignore`): if the service is down,
 - Captures dataset name, version, split, fingerprint, license, and training arguments.
 - Writes its result to a local file; it never talks to the Kubernetes API itself.
 
-**Sidecar (`aibom-dataset-sidecar`)**
+**Sidecar (`aibom-runtime-sidecar`)**
 
 - A Kubernetes native sidecar that starts without blocking the application container and terminates only after every application container has exited.
 - Signs the runtime detector's file with its own per-namespace HMAC key and publishes it to the data ConfigMap. It is the only component that writes dataset data there.

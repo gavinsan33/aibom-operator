@@ -21,7 +21,7 @@ metadata:
     description: A signed bill of materials for every AI workload run.
     repository: https://github.com/gavinsan33/aibom-operator
     support: Project AIBOM
-    operatorframework.io/suggested-namespace: project-aibom
+    operatorframework.io/suggested-namespace: aibom-operator
     # Shows the "Console plugin: Enable" choice on the install page.
     console.openshift.io/plugins: '["aibom-console-plugin"]'
     operators.operatorframework.io/internal-objects: '["aiboms.aibom.io","aibomtelemetries.aibom.io"]'

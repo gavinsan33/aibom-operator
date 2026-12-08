@@ -1,7 +1,7 @@
 # Namespace the aibom-webhook chart was installed into. The image-puller
 # RoleBinding must live there (OpenShift's system:image-puller access is
 # granted from the image's own namespace, not the consuming namespace).
-aibomSystemNamespace: project-aibom
+aibomSystemNamespace: aibom-operator
 
 # auto, openshift or kubernetes, as in the aibom-webhook chart. On OpenShift
 # this chart adds the image-puller RoleBinding.

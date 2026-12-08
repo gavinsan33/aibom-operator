@@ -3,7 +3,7 @@ The AIBOM webhook is installed in {{ include "aibom-webhook.namespace" . }}.
 To record AIBOMs in a namespace, label it and install the namespace chart there:
 
   oc label namespace <namespace> aibom.io/enabled=true
-  helm upgrade --install aibom-ns-<namespace> oci://quay.io/project-aibom/aibom-workload-namespace -n <namespace>{{ if ne (include "aibom-webhook.namespace" .) "project-aibom" }} --set aibomSystemNamespace={{ include "aibom-webhook.namespace" . }}{{ end }}
+  helm upgrade --install aibom-ns-<namespace> oci://quay.io/project-aibom/aibom-workload-namespace -n <namespace>{{ if ne (include "aibom-webhook.namespace" .) "aibom-operator" }} --set aibomSystemNamespace={{ include "aibom-webhook.namespace" . }}{{ end }}
 
 IMPORTANT: before every upgrade of this chart, a cluster-admin must apply the
 AIBOM CRDs for the version being installed. Helm never updates them, and with

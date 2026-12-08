@@ -156,7 +156,7 @@ func TestRecordsPolicyMatchesChart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := strings.ReplaceAll(string(raw), `{{ include "aibom-webhook.namespace" . }}`, "project-aibom")
+	s := strings.ReplaceAll(string(raw), `{{ include "aibom-webhook.namespace" . }}`, "aibom-operator")
 	var lines []string
 	for _, l := range strings.Split(s, "\n") {
 		if !strings.Contains(l, "{{") {
@@ -168,7 +168,7 @@ func TestRecordsPolicyMatchesChart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	applied, err := json.Marshal((&Operator{SystemNamespace: "project-aibom"}).recordsPolicy())
+	applied, err := json.Marshal((&Operator{SystemNamespace: "aibom-operator"}).recordsPolicy())
 	if err != nil {
 		t.Fatal(err)
 	}

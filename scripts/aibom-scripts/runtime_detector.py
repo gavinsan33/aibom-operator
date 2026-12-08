@@ -23,7 +23,7 @@ first torch.optim.Optimizer constructed, and the versions of the ML libraries
 the process imported.
 
 Writes detected metadata to $AIBOM_DATASET_OUTPUT (default: /results/dataset_detected.json)
-only -- this process never talks to the Kubernetes API. The aibom-dataset-sidecar
+only -- this process never talks to the Kubernetes API. The aibom-runtime-sidecar
 container (dataset_sidecar.py) reads and signs that file and performs the actual
 ConfigMap write from a process this application container doesn't control (#47) --
 previously this module wrote directly to the ConfigMap itself using whatever
@@ -750,7 +750,7 @@ def _flush(final=True, in_signal=False):
                 json.dump(output, f, indent=2, default=str)
             os.replace(tmp_path, _OUTPUT_PATH)
         _dbg(f"Flush succeeded: {_OUTPUT_PATH} ({len(output['datasets'])} datasets)")
-        # The ConfigMap write itself now happens in the aibom-dataset-sidecar
+        # The ConfigMap write itself now happens in the aibom-runtime-sidecar
         # container (dataset_sidecar.py), which watches this file from
         # outside this process's control and signs what it reads -- see the
         # module docstring above and #47.

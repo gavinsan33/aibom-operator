@@ -32,7 +32,7 @@ With the operator, check the namespace's `AIBOMWorkloadNamespace`; `-o wide` sho
 oc get aibomns -n <namespace> -o wide
 ```
 
-- **No `READY` value at all**: the operator hasn't processed it. Check that it's running and read its log: `oc logs deploy/aibom-operator -n project-aibom`. If the operator pod is crash-looping at startup, the log says which of the webhook configuration, NetworkPolicy or monitoring binding it couldn't create.
+- **No `READY` value at all**: the operator hasn't processed it. Check that it's running and read its log: `oc logs deploy/aibom-operator -n aibom-operator`. If the operator pod is crash-looping at startup, the log says which of the webhook configuration, NetworkPolicy or monitoring binding it couldn't create.
 - **`False` with "cannot change roleRef"**: the namespace still has the RoleBindings from an `aibom-workload-namespace` Helm release. Uninstall that release (`helm uninstall aibom-ns-<namespace> -n <namespace>`); the operator recreates them on its next retry.
 - **`True`, with a note that serving-engine metrics aren't scraped**: the cluster has no PodMonitor API, so inference performance telemetry is skipped. Everything else works; set `spec.vllmMetrics: false` to drop the note.
 - **`False` with reason `SystemNamespace`**: it's in the operator's own namespace, which can't be enabled. Create it in a namespace that runs workloads.
@@ -60,11 +60,11 @@ The checks run only on a first install, and not where Helm has no cluster to loo
 Releases from 1.0.5 on refuse to install the namespace chart into an unlabeled namespace, and releases after 1.0.5 also refuse a wrong `aibomSystemNamespace` (see above), so this mostly applies to earlier releases and to Argo CD. Check the two steps the console can't do for you:
 
 - **The namespace label.** `oc get namespace <namespace> --show-labels` must show `aibom.io/enabled=true`. Without it the webhook ignores the namespace's pods: they run with no `aibom-discovery` init container, and nothing is logged. Add it with `oc label namespace <namespace> aibom.io/enabled=true`, then rerun the workload.
-- **The webhook's namespace.** The console installs into whichever project was selected, often `default`. Find it with `helm list -A`. If it isn't `project-aibom`, the namespace chart's `aibomSystemNamespace` must name it. Upgrade the namespace chart's release with that value set.
+- **The webhook's namespace.** The console installs into whichever project was selected, often `default`. Find it with `helm list -A`. If it isn't `aibom-operator`, the namespace chart's `aibomSystemNamespace` must name it. Upgrade the namespace chart's release with that value set.
 
 ## Pods fail to start in an enabled namespace
 
-A stale `aibom-scripts` ConfigMap can fail pod startup for every instrumented workload in the namespace. The dataset detector hook mounts `runtime_detector.py` from that ConfigMap, and the `aibom-discovery` and `aibom-dataset-sidecar` init containers each run a script from it.
+A stale `aibom-scripts` ConfigMap can fail pod startup for every instrumented workload in the namespace. The dataset detector hook mounts `runtime_detector.py` from that ConfigMap, and the `aibom-discovery` and `aibom-runtime-sidecar` init containers each run a script from it.
 
 With Helm, re-run the workload-namespace install (see [Installing with Helm](helm.md#enable-a-workload-namespace)) to refresh it. The operator keeps it current itself.
 
@@ -84,7 +84,7 @@ oc delete aibomtel <name> -n <namespace>
 Outside OpenShift, `prometheus.url` has no default, so telemetry is off until you set it. Check what the webhook was given:
 
 ```bash
-oc get deployment aibom-webhook -n project-aibom -o jsonpath='{.spec.template.spec.containers[0].args}'
+oc get deployment aibom-webhook -n aibom-operator -o jsonpath='{.spec.template.spec.containers[0].args}'
 ```
 
 On OpenShift, reading platform metrics from Thanos Querier requires a `cluster-monitoring-view` ClusterRoleBinding for the `aibom-postprocess` ServiceAccount in the webhook's namespace. The webhook chart creates it automatically, as long as the account running `helm install` is allowed to create ClusterRoleBindings and to grant that role, which in practice means a cluster-admin.
@@ -94,7 +94,7 @@ With an account that can't, the install fails on that binding. Skip it with `--s
 ```bash
 oc create clusterrolebinding aibom-postprocess-monitoring-view \
   --clusterrole=cluster-monitoring-view \
-  --serviceaccount=project-aibom:aibom-postprocess
+  --serviceaccount=aibom-operator:aibom-postprocess
 ```
 
 On a cluster that isn't OpenShift, use a ClusterRole that grants the access your Prometheus requires instead.

@@ -14,7 +14,7 @@ With the Helm charts, run these in order, as a cluster-admin, for each upgrade:
 
     This matters because the apiserver silently drops fields a CRD schema doesn't know. An AIBOM created against an old CRD loses any newer field, such as the signature fields, with no error. `spec` is immutable, so it can't be repaired afterward.
 
-2. **Upgrade the webhook chart** in `project-aibom` with the same `helm upgrade --install` command used to install it. This also updates the `aibom-view` role that lets users read AIBOMs and their telemetry.
+2. **Upgrade the webhook chart** in `aibom-operator` with the same `helm upgrade --install` command used to install it. This also updates the `aibom-view` role that lets users read AIBOMs and their telemetry.
 3. **Upgrade each enabled namespace** by re-running the `aibom-workload-namespace` install. This refreshes the `aibom-scripts` ConfigMap and the namespace's RBAC. Until a namespace is upgraded, new features that rely on its Roles, the CRD or the scripts can be missing from its AIBOMs, such as stored telemetry. Workloads still run and produce AIBOMs.
 
 Existing AIBOMs are not changed by any of this.
@@ -65,7 +65,7 @@ Merges to `main` also publish dev builds of the charts, versioned after the last
 
 ```bash
 helm upgrade --install aibom-webhook oci://quay.io/project-aibom/aibom-webhook \
-  -n project-aibom --create-namespace --kube-as-user=system:admin --devel
+  -n aibom-operator --create-namespace --kube-as-user=system:admin --devel
 helm upgrade --install aibom-ns-<namespace> oci://quay.io/project-aibom/aibom-workload-namespace \
   -n <namespace> --kube-as-user=system:admin --devel
 ```

@@ -14,7 +14,7 @@ Full documentation: https://gavinsan33.github.io/project-aibom/
 
 ```bash
 helm upgrade --install aibom-webhook oci://quay.io/project-aibom/aibom-webhook \
-  -n project-aibom --create-namespace --version <version>
+  -n aibom-operator --create-namespace --version <version>
 ```
 
 Then enable each namespace that runs workloads: label it `aibom.io/enabled=true` and install the `aibom-workload-namespace` chart in it. Helm can't label a namespace it didn't create, so the label is a separate step:
@@ -25,9 +25,9 @@ helm upgrade --install aibom-ns-<namespace> oci://quay.io/project-aibom/aibom-wo
   -n <namespace> --version <version>
 ```
 
-If you installed this chart somewhere other than `project-aibom`, also set `aibomSystemNamespace` on the namespace chart.
+If you installed this chart somewhere other than `aibom-operator`, also set `aibomSystemNamespace` on the namespace chart.
 
-Run `helm test aibom-webhook -n project-aibom` to check that the webhook answers and the CRDs are installed.
+Run `helm test aibom-webhook -n aibom-operator` to check that the webhook answers and the CRDs are installed.
 
 ## Things to know
 

@@ -123,7 +123,7 @@ func TestMutate_DoesNotReplaceAppContainerTokenMountEvenWhenIdentityProvisioned(
 }
 
 // TestMutate_DatasetSidecarSharesIdentityWithDiscoveryInitContainer confirms
-// the aibom-dataset-sidecar container (see #47) gets the same job-scoped
+// the aibom-runtime-sidecar container (see #47) gets the same job-scoped
 // identity (aibom-token) and its own separate dataset-signing key, mirroring
 // the discovery init container's mounts.
 func TestMutate_DatasetSidecarSharesIdentityWithDiscoveryInitContainer(t *testing.T) {
@@ -133,12 +133,12 @@ func TestMutate_DatasetSidecarSharesIdentityWithDiscoveryInitContainer(t *testin
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	sidecar := findInitContainer(patches, "aibom-dataset-sidecar")
+	sidecar := findInitContainer(patches, "aibom-runtime-sidecar")
 	if sidecar == nil {
-		t.Fatal("aibom-dataset-sidecar init container not found")
+		t.Fatal("aibom-runtime-sidecar init container not found")
 	}
 	if sidecar.RestartPolicy == nil || *sidecar.RestartPolicy != corev1.ContainerRestartPolicyAlways {
-		t.Error("expected aibom-dataset-sidecar to be a native sidecar (RestartPolicy: Always)")
+		t.Error("expected aibom-runtime-sidecar to be a native sidecar (RestartPolicy: Always)")
 	}
 
 	var hasToken, hasDatasetKey bool
@@ -151,10 +151,10 @@ func TestMutate_DatasetSidecarSharesIdentityWithDiscoveryInitContainer(t *testin
 		}
 	}
 	if !hasToken {
-		t.Error("expected aibom-dataset-sidecar to mount aibom-token")
+		t.Error("expected aibom-runtime-sidecar to mount aibom-token")
 	}
 	if !hasDatasetKey {
-		t.Error("expected aibom-dataset-sidecar to mount aibom-dataset-signing-key")
+		t.Error("expected aibom-runtime-sidecar to mount aibom-dataset-signing-key")
 	}
 }
 
