@@ -4,7 +4,7 @@
 
 | Your cluster | Install | Who enables a namespace |
 |---|---|---|
-| OpenShift 4.17+ | **[The operator](olm.md)**, from OperatorHub (recommended) | The namespace's own admin, by creating an `AIBOMWorkloadNamespace` |
+| OpenShift 4.17+ | **[The operator](olm-console.md)**, from OperatorHub (recommended) | The namespace's own admin, by creating an `AIBOMWorkloadNamespace` |
 | Kubernetes 1.30+, or working from source | **[The Helm charts](helm.md)** | A cluster-admin, by labeling the namespace and installing a chart there |
 
 Either can be managed from Git; see [Installing with Argo CD](argocd.md). Check the cluster requirements below, follow the page for your install, then [verify](#verify) it.
